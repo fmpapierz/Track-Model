@@ -18,7 +18,13 @@ const V3 = THREE.Vector3;
    What was switched on last time is not brought back. Three exceptions: (1) the page loading itself again (a change of map, Flatten, the map editor: rtReload) keeps what was chosen;
    (2) a link that names a map ("#now") opens that map; (3) the game and the local test pages keep to what is stored, as before. */
 const RT_KEEP = (() => { try { const t = +localStorage.getItem("rt_keep") || 0; localStorage.removeItem("rt_keep"); return Date.now() - t < 30000; } catch (e) { return false; } })(), RT_OLD = !!(window.GAME || window.RT_TEST || RT_KEEP);
-function rtReload() { try { localStorage.setItem("rt_keep", String(Date.now())); } catch (e) { /* (no storage: the page opens as a fresh visit) */ } location.reload(); }
+function rtReload() { try { localStorage.setItem("rt_keep", String(Date.now())); } catch (e) { /* (no storage: the page opens as a fresh visit) */ } window.__RELOADING = true;
+  /* (6 Dec 2026) A PHONE: the page lets go of all its graphics memory BEFORE it loads itself again. Without that the new page was built while the old one's hundreds of megabytes were still held; an iPhone then closed the page ("a problem repeatedly occurred"), which is what a change of map in the game ended in. Every WebGL surface is given up, every canvas emptied, the screen covered, and the reload follows half a second later */
+  if (typeof LITE !== "undefined" && LITE) { try { const c = document.createElement("div"); c.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#0a1424;display:grid;place-items:center;color:#fff;font:600 15px system-ui,sans-serif;letter-spacing:.08em"; c.textContent = "LOADING"; document.body.appendChild(c); } catch (e) { }
+    try { renderer.setAnimationLoop(null); } catch (e) { } for (const r of [renderer].concat(window.__GLS || [])) { try { r.setAnimationLoop && r.setAnimationLoop(null); r.forceContextLoss(); r.dispose(); } catch (e) { } }
+    try { for (const c of document.querySelectorAll("canvas")) { try { c.width = c.height = 1; } catch (e) { } } } catch (e) { } setTimeout(() => location.reload(), 500); return; }
+  location.reload(); }
+window.__rtReload = rtReload;   /* (for the website's own script, site.js: a newer build of the site is loaded this way) */
 const LAYOUT = (() => { let v = ""; if (RT_OLD) try { v = localStorage.getItem("rt_map") || ""; } catch (e) {} for (const k of ["walk", "now", "small", "mid", "d2"]) if ((location.hash || "").slice(1).split("&").includes(k)) v = k;   /* ("#d2&embed": the map, and a second word for the page that shows it inside "All maps") */ if (!v && !RT_OLD) v = "d2"; if (window.GAME) try { if (localStorage.getItem("crr-def-d2") !== "1") { localStorage.setItem("crr-def-d2", "1"); v = "d2"; localStorage.setItem("rt_map", "d2"); localStorage.removeItem("rt_cmap"); } else if (!v) v = "d2"; } catch (e) { v = v || "d2"; }   /* (the game opens on the new design, 50 x 25 ft: once for every player since 1 Dec 2026, then on the map last chosen before a race) */ v = v === "walk" || v === "small" || v === "mid" || v === "d2" ? v : "now";
   /* (a visit opens the map itself, not a map of the user's own that was open last time ("rt_cmap"): what is stored is made to say what is shown, so that the page's own reloads keep it. The user's own maps stay in the Maps menu) */
   if (!RT_OLD) try { localStorage.setItem("rt_map", v); localStorage.removeItem("rt_cmap"); for (const k of ["rt_seams", "rt_wires", "rt_lock"]) localStorage.setItem(k, "0");   /* (outlines, wiring and "Stay in room" start off: stored as off too, or the page's next reload of itself would bring back what was on at the end of the visit before) */ } catch (e) { /* (no storage: nothing to put right) */ } return v; })(), WALK = LAYOUT === "walk", SMALL = LAYOUT === "small", MID = LAYOUT === "mid", D2 = LAYOUT === "d2" /* the second drawing (22 Nov 2026), on a 50 x 25 ft table: see D2P in main.js */, SERP = SMALL || MID, TUCK = WALK || SERP;
@@ -68,6 +74,12 @@ const app = document.getElementById("app");
 /* LITE: a phone or tablet (a touch screen as the main pointer, or a small screen), or ?lite in the address. The full model needs about 1 GB (200 MB of shapes kept twice, on the CPU and the GPU, and 46 million pixels of pictures):
    a phone's browser closes a page that big ("can't open this page"). On LITE no picture is sent to the GPU larger than 2048 px, the pixel ratio is at most 1 and edges are not smoothed. (The shapes of bought parts are shared since 1 Dec 2026, which took the shapes from 200 MB to 80 MB on every device) */
 const LITE = /[?&]lite\b/.test(location.search) || matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600; window.__LITE = LITE;
+/* (6 Dec 2026) AN IPHONE OR IPAD, OPENED FROM THE HOME SCREEN (full screen, the page running under the clock): the window says it is shorter than the screen by the height of the status bar, and everything sized from it left a bar of the page's background across the bottom. There the page's height is the screen's */
+window.__APP = (() => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; } })();
+if (window.__APP && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1))) { try { const d0 = Object.getOwnPropertyDescriptor(window, "innerHeight"), g0 = d0 && d0.get ? d0.get.bind(window) : null;
+    if (g0) Object.defineProperty(window, "innerHeight", { configurable: true, get() { const h = g0(), s = h >= window.innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); return s > h && s - h <= 64 ? s : h; } }); } catch (e) { } }
+/* (opened from the home screen, any device: the page behind the picture is dark, not white - whatever the picture does not cover for a moment, a turn of the phone, the edge under a notch, is not a white bar) */
+if (window.__APP) { try { const bg = window.GAME ? "#050a14" : "#0d1d36"; document.documentElement.style.background = bg; document.body.style.background = bg; } catch (e) { } }
 const AA_NOW = LITE ? false : (() => { try { const q = JSON.parse(localStorage.getItem("crr-gfx") || "null"); return !(q && q.aa === false); } catch (e) { return true; } })();
 const renderer = new THREE.WebGLRenderer({ antialias: AA_NOW, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2)); if (LITE) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
@@ -4986,7 +4998,19 @@ bearBtn.onclick = () => { bearOn = !bearOn; bearBtn.classList.toggle("on", bearO
   if (bearOn !== xr) xrayBtn.onclick();
   if (bearOn) { const n = {}; BEARINGS.forEach(o => { const t = o.userData.info.title.split(" ")[0]; n[t] = (n[t] || 0) + 1; }); say(BEARINGS.length + " bearings shown in pink · point at one for its sizes"); } };
 
-addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labelR.setSize(innerWidth, innerHeight); });
+addEventListener("resize", () => { if (!(innerWidth > 0 && innerHeight > 0)) return;   /* (6 Dec 2026: a phone's window can say it has no size for a moment while the page is away in the background; a picture of no size stayed blank) */ camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labelR.setSize(innerWidth, innerHeight); });
+/* (6 Dec 2026) a phone does not always say that its window has changed (opened from the home screen, turned, back from another app): looked at twice a second, and said for it */
+{ let w0 = innerWidth, h0 = innerHeight; const chk = () => { if (innerWidth !== w0 || innerHeight !== h0) { w0 = innerWidth; h0 = innerHeight; dispatchEvent(new Event("resize")); } }; setInterval(chk, 600); addEventListener("orientationchange", () => setTimeout(chk, 350)); }
+/* (6 Dec 2026) THE DRAWING SURFACE TAKEN AWAY. A phone takes a page's graphics memory when the page is left for another app, and does not always give it back: coming back, the picture was blank white with only the page's buttons on it, until the page was closed and opened again. Now the page does that itself: when the surface is lost while the page is on screen, or is found lost (or handed back empty) on coming back, the page loads itself again, on the same map. Never twice within twenty seconds, so that a phone that keeps taking it cannot spin the page round */
+{ const cv = renderer.domElement; let lostAt = 0, going = false; const soon = () => { try { return Date.now() - (+sessionStorage.getItem("rt_glr") || 0) < 20000; } catch (e) { return false; } };
+  const again = () => { if (going || window.__RELOADING || soon()) return; going = true; try { sessionStorage.setItem("rt_glr", String(Date.now())); } catch (e) { } rtReload(); };
+  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); if (window.__RELOADING) return; lostAt = performance.now(); setTimeout(() => { if (lostAt && !document.hidden) again(); }, 1500); });
+  cv.addEventListener("webglcontextrestored", () => { if (!window.__RELOADING) again(); });
+  /* (coming back to the page: if its drawing surface has gone, start again. And if the surface is there but nothing is being drawn although the browser is handing out frames - the picture left blank - the same) */
+  const back = () => { if (document.hidden || window.__RELOADING) return; let lost = false; try { lost = renderer.getContext().isContextLost(); } catch (e) { } if (lost || lostAt) { setTimeout(again, 300); return; }
+    const f0 = renderer.info.render.frame; let raf = 0; const tick = () => { if (++raf < 60) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    setTimeout(() => { if (document.hidden || window.__RELOADING || window.__HOLD || window.__STILL || raf < 30) return; if (renderer.info.render.frame === f0) again(); }, 3000); };
+  document.addEventListener("visibilitychange", back); addEventListener("pageshow", e => { if (e.persisted) back(); }); }
 
 // ---------- main loop ----------
 const clock = new THREE.Clock();
@@ -5057,7 +5081,9 @@ if (LITE) { const seen = new Map(), TK = ["map", "emissiveMap", "normalMap", "ro
   const grab = o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const mt of ms) { if (!mt) continue; for (const k of TK) { const t = mt[k]; if (t && t.isTexture && !t.isDataTexture && !t.isVideoTexture && !t.isCompressedTexture && !t.isRenderTargetTexture && !seen.has(t)) seen.set(t, [t.version, performance.now(), 0]); } } };
   const shrinkOne = t => { const st = seen.get(t); if (!st || st[2]) return 0; if (t.version !== st[0]) { st[0] = t.version; st[1] = performance.now(); return 0; }
     const im = t.image; if (!im || !im.width || !im.height) { st[2] = 1; return 0; } const mx = Math.max(im.width, im.height); if (mx <= 768) { st[2] = 1; return 0; }
-    try { const k = 768 / mx, cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); const sv = im.width * im.height - cv.width * cv.height; t.image = cv; t.needsUpdate = true; st[0] = t.version; st[2] = 1; return sv; } catch (e) { st[2] = 1; return 0; } };
+    try { const k = 768 / mx, cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); const sv = im.width * im.height - cv.width * cv.height; t.image = cv; t.needsUpdate = true; st[0] = t.version; st[2] = 1;
+      /* (6 Dec 2026) a painted wall's big canvas is emptied here and now (art.js marks them: nothing draws on one again, a repaint makes a new one). An iPhone allows a page only so many canvas pixels in all and counts a canvas until it has got round to throwing it away; past the limit every new canvas stays black - a mural gone black */ if (t.userData && t.userData.oneShot && im.getContext && !im.isConnected) { try { im.width = im.height = 0; } catch (e) { } }
+      return sv; } catch (e) { st[2] = 1; return 0; } };
   let stack = null, ready = [], passes = 0, made = 0, saved = 0;
   const slice = () => { const t0 = performance.now();
     if (ready.length) { const sv = shrinkOne(ready.shift()); if (sv) { made++; saved += sv; } }
@@ -6869,6 +6895,9 @@ const ART = (() => {
   const shell = new THREE.Group(), under = new THREE.Group(); g.add(shell, under);      // under: what is mirrored in the floor
   const ani = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const mkc = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  /* (6 Dec 2026) the four painted walls are the biggest canvases on the page (some four thousand pixels long each), each painted once on a canvas of its own that nothing draws on or reads again (a repaint paints a new one).
+     They are marked: on a phone, once the small copy has been made for the graphics card, main.js empties the big canvas at once instead of leaving it for the browser to clear away some time later */
+  const once = t => { t.userData.oneShot = true; return t; };
   const ctex = (cv, rep) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ani; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
   const { K, css, mixc, mb } = MUR;
   const nosh = m => { m.castShadow = false; m.receiveShadow = false; m.userData.noPillar = true; return m; };
@@ -6909,7 +6938,7 @@ const ART = (() => {
     // ----- walls -----
     // (the four paintings are turned half way round the room: each wall carries the one painted for the wall opposite, so the skyline with the Sears Tower faces the start line)
     const rot = [HP, 0, -HP, Math.PI], pos = [[X0, tcz], [tcx, Z0], [X1, tcz], [tcx, Z1]];
-    for (let i = 0; i < 4; i++) { const m = nosh(new THREE.Mesh(new THREE.PlaneGeometry(MUR.WLEN[i], HWALL), new THREE.MeshBasicMaterial({ map: ctex(MUR.paint((i + 2) % 4, LIGHTS[i])) }))); m.position.set(pos[i][0], YF + HWALL / 2, pos[i][1]); m.rotation.y = rot[i]; shell.add(m); }
+    for (let i = 0; i < 4; i++) { const m = nosh(new THREE.Mesh(new THREE.PlaneGeometry(MUR.WLEN[i], HWALL), new THREE.MeshBasicMaterial({ map: once(ctex(MUR.paint((i + 2) % 4, LIGHTS[i]))) }))); m.position.set(pos[i][0], YF + HWALL / 2, pos[i][1]); m.rotation.y = rot[i]; shell.add(m); }
 
     // ----- ceiling: a tray with a lit cove round it, the same sky as the walls -----
     const kc = 2048 / RW, cv = mkc(2048, Math.round(RD * kc)), c = cv.getContext("2d"); c.setTransform(kc, 0, 0, -kc, 0, cv.height);     // x east, y north, in room units from the south-west corner
@@ -7013,7 +7042,7 @@ const ART = (() => {
     const mir = shell.clone(); mir.scale.y = -1; mir.position.y = 2 * YF; g.add(mir);
     for (let i = 0; i < 4; i++) { const src = shell.children[i].material.map.image, sm = mkc(Math.round(src.width / 12), Math.round(src.height / 12)), q = sm.getContext("2d"); q.imageSmoothingQuality = "high"; q.drawImage(src, 0, 0, sm.width, sm.height); mir.children[i].material = new THREE.MeshBasicMaterial({ map: ctex(sm), color: 0xdfe6ee }); }   // a soft copy of each mural: the floor is satin, not a mirror
     mir.children.filter(o => o.isSprite || o.userData.noMirror).forEach(o => mir.remove(o)); const mu = under.clone(); mu.scale.y = -1; mu.position.y = 2 * YF; g.add(mu); ARTFX.mu = mu; mir.traverse(o => { o.userData.top = false; }); ARTFX.mir = mir;
-    ARTFX.repaint = which => { for (const i of which) { const cv = MUR.paint((i + 2) % 4, LIGHTS[i]), w = shell.children[i]; w.material.map.dispose(); w.material.map = ctex(cv); const sm = mkc(Math.round(cv.width / 12), Math.round(cv.height / 12)), q = sm.getContext("2d"); q.imageSmoothingQuality = "high"; q.drawImage(cv, 0, 0, sm.width, sm.height); mir.children[i].material.map.dispose(); mir.children[i].material.map = ctex(sm); } }; g.traverse(o => { if (o.userData.top) ART_HIDE.top.push(o); else if (o.userData.trim) ART_HIDE.trim.push(o); });
+    ARTFX.repaint = which => { for (const i of which) { const cv = MUR.paint((i + 2) % 4, LIGHTS[i]), w = shell.children[i]; w.material.map.dispose(); w.material.map = once(ctex(cv)); const sm = mkc(Math.round(cv.width / 12), Math.round(cv.height / 12)), q = sm.getContext("2d"); q.imageSmoothingQuality = "high"; q.drawImage(cv, 0, 0, sm.width, sm.height); mir.children[i].material.map.dispose(); mir.children[i].material.map = ctex(sm); } }; g.traverse(o => { if (o.userData.top) ART_HIDE.top.push(o); else if (o.userData.trim) ART_HIDE.trim.push(o); });
     FXP.push(mir, mu); setFx(fx);
     // the big drawing canvases are only needed until the pictures are on the graphics card
     shell.children.forEach(o => { const t = o.material && o.material.map; if (t && t.image && t.image.width > 1500) t.onUpdate = () => { t.image.width = t.image.height = 1; t.onUpdate = null; }; });
@@ -8341,7 +8370,7 @@ const MURFX = (() => {
   const build = function* () { g = new THREE.Group(); const shell = ART.shell, A = MUR.ACT.filter(a => !a.skip).concat([moonAct(), moonGlow()]); A.forEach((a, i) => { a.i = i; });
     for (const a of A) { a.map = spriteOf(a); const le = litExtra(a); if (le) a.map2 = spriteOf(a, le); yield; }
     for (let i = 0; i < 4; i++) { const p = (i + 2) % 4, wm = shell.children[i]; if (!wm) continue; const [mA, mB, occ] = yield* masks(p); yield;
-      const W = WLEN[p], grp = new THREE.Group(); grp.name = "murfx"; wm.add(grp); const wall = { i, p, W, grp, mA, mB, acts: [], wm };
+      const W = WLEN[p], grp = new THREE.Group(); grp.name = "murfx"; grp.visible = false;   /* (6 Dec 2026: NOT SHOWN UNTIL ALL FOUR WALLS ARE BUILT. Each wall's sky-and-water layer went up the moment it was made, with nothing set on it yet - a dark red sheet with two holes over the whole painted wall - and stayed like that until the last wall was done: seconds on a phone, at the start of the first race or of a visit ("the mural turns dark"), and for good in a picture taken meanwhile (the game menu's "red wall"). The frame loop below shows each wall once it has placed everything on it) */ wm.add(grp); const wall = { i, p, W, grp, mA, mB, acts: [], wm };
       // the sky and the water
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(W, HW), new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS_SEA, transparent: true, depthWrite: false,
         uniforms: { uT: { value: 0 }, uDay: { value: 1 }, uS0: { value: S0[p] }, uW: { value: W }, uYW: { value: YW }, uSunS: { value: SUN.s }, uSunY: { value: SUN.y }, uMoonS: { value: MOON.s }, uMoonY: { value: MOON.y }, uPer: { value: PER }, uMaskA: { value: mA }, uTint: { value: new THREE.Color(1, 1, 1) }, uLocal: { value: new THREE.Matrix4() }, uWH: { value: new THREE.Vector2(W, HW) } } }));
@@ -10383,6 +10412,11 @@ const PERF = (() => {
   FRAME.q = () => { const now = performance.now(); fN++; baked(now); auto(now); if (every > 1) { renderer.shadowMap.autoUpdate = false; if (fN % every === 0 || held) renderer.shadowMap.needsUpdate = true; } };
   /* (round 83) the game's menus settle the scene without drawing it (main.js settleFrame): the baking goes on, the picture quality is not judged (nothing is drawn) */
   S.settle = () => { const now = performance.now(); fN++; baked(now, true); };
+  /* (6 Dec 2026) A PICTURE TAKEN OUTSIDE THE FRAME LOOP (the game's menus stand over one, game.js STILL.snap): while the scene settles undrawn, the pieces that are drawn by parts (the
+     instanced stand-ins) are gathered but their places are not sent to the graphics card - that is done just before a frame is drawn, and none is. A picture taken then drew every
+     such stand-in where its shape was made, at its raw size: printed parts in millimetres, a hundred and fifty times too big - the "giant red wall with two holes" behind the game's menu
+     on a phone, where most pieces are drawn this way. Whoever draws the scene itself calls this first: what a frame would have done before drawing */
+  S.flush = () => { try { lod(); for (const G of IG.values()) if (G.dirty) pack(G); for (const s of SI.values()) if (s.dirty) siPack(s); } catch (e) { console.warn("perf flush", e); } };
   /* start: the level chosen (or, on auto, the one found last time; every fourth visit it tries one higher again, in case that was a bad day) */
   { const b = $("gfxBtn"); if (b) b.onclick = () => { const order = ["auto", 0, 1, 2, 3], i = order.indexOf(st.mode); S.set(order[(i + 1) % order.length]); b.blur(); say("Picture quality: " + S.label() + (LV[S.level].aa !== AA_NOW ? " · edge smoothing changes when the page is next opened" : "")); }; }
   if (st.auto < 0) st.auto = LITEM ? Math.min(guess, 2) : guess; if (st.mode === "auto") { if (st.n % 4 === 3 && st.auto < (LITEM ? 2 : 3)) st.auto++; if (LITEM && st.auto > 2) st.auto = 2; apply(st.auto, true); } else apply(st.mode, true);   /* (LITEM: the model on a phone. Auto never goes up to Ultra by itself there: the screen's every pixel is a choice for the person to make) */ settle = performance.now() + 5000;
