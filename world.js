@@ -80,12 +80,19 @@ window.__APP = (() => { try { return navigator.standalone === true || matchMedia
    of the two by no more than a status bar and a bit (90 px), the page's height is that whole height: innerHeight answers with it (everything that sizes a picture asks innerHeight), <html> gets the
    class rtApp and the difference as --rtgap, for what is pinned to the bottom of the screen (the game's buttons). Looked at again whenever the window changes */
 if (window.__APP && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1))) { try { const d0 = Object.getOwnPropertyDescriptor(window, "innerHeight"), g0 = d0 && d0.get ? d0.get.bind(window) : null;
-    if (g0) { let full = 0, gap = -1; const HE = document.documentElement, probe = document.createElement("div"); probe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:100vh;visibility:hidden;pointer-events:none;z-index:-1";
-      const look = () => { try { if (!probe.parentNode) (document.body || HE).appendChild(probe); const h = g0(), v = probe.offsetHeight, g = v > h && v - h <= 90 ? v - h : 0; full = g ? v : 0; if (g !== gap) { gap = g; HE.classList.toggle("rtApp", g > 0); HE.style.setProperty("--rtgap", g + "px"); } } catch (e) { } };
+    if (g0) { let full = 0, gap = -1; const HE = document.documentElement, probe = document.createElement("div"); probe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:100vh;visibility:hidden;pointer-events:none;z-index:-1"; const probeF = document.createElement("div"); probeF.style.cssText = "position:fixed;left:0;top:0;bottom:0;width:1px;visibility:hidden;pointer-events:none;z-index:-1";
+      const look = () => { try { if (!probe.parentNode) (document.body || HE).appendChild(probe); if (!probeF.parentNode) (document.body || HE).appendChild(probeF); const h = g0(), v0 = probe.offsetHeight; let sc = 0; try { sc = h >= window.innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); } catch (e) { }
+        /* (6 Dec 2026, third go, after the user's report: "the bar is still under the menu, and now under the race as well") The measure by 100vh alone found nothing on his phone - there 100vh is as short as the
+           window - and the race's picture, which the first measure (the screen's own height) HAD made full, lost its bottom again. Both are asked now, and the taller one counts. What is taller than the window
+           by no more than 90 px is the window's true height; the difference (--rtgap) is added to the height of every layer that fills the screen and taken off the bottom of what is pinned there.
+           The same strip is missing from what the phone says is safe at the top (the lap box sat under its clock, blurred): --rtgap is also the least the game keeps clear at the top (--sat, game.js) */
+        /* (round 100: and the layers that fill the screen are measured themselves - probeF is one of them, pinned top and bottom: what IT lacks to the screen's height is what they are given) */
+        let hf = h; try { const q = Math.round(probeF.getBoundingClientRect().height); if (q > 100) hf = q; } catch (e) { }
+        const v = Math.max(v0, sc), g = v > hf && v - hf <= 90 ? v - hf : 0; full = v > h && v - h <= 90 ? v : 0; if (g !== gap) { gap = g; HE.classList.toggle("rtApp", g > 0); HE.style.setProperty("--rtgap", g + "px"); } } catch (e) { } };
       look(); Object.defineProperty(window, "innerHeight", { configurable: true, get() { const h = g0(); return full > h && full - h <= 90 ? full : h; } }); window.__rtLook = look;
       setInterval(look, 700); for (const ev of ["resize", "orientationchange", "pageshow"]) addEventListener(ev, () => setTimeout(look, 60)); document.addEventListener("visibilitychange", () => setTimeout(look, 60)); } } catch (e) { } }
 /* (opened from the home screen, any device: the page behind the picture is dark, not white - whatever the picture does not cover for a moment, a turn of the phone, the edge under a notch, is not a white bar) */
-if (window.__APP) { try { const bg = window.GAME ? "#050a14" : "#0d1d36"; document.documentElement.style.background = bg; document.body.style.background = bg; const st = document.createElement("style"); st.textContent = "html.rtApp #app { bottom: auto !important; height: 100vh !important; }"; document.head.appendChild(st); } catch (e) { } }
+if (window.__APP) { try { const bg = window.GAME ? "#050a14" : "#0d1d36"; document.documentElement.style.background = bg; document.body.style.background = bg; const st = document.createElement("style"); st.textContent = "html.rtApp #app { bottom: auto !important; height: calc(100% + var(--rtgap, 0px)) !important; }"; document.head.appendChild(st); } catch (e) { } }
 const AA_NOW = LITE ? false : (() => { try { const q = JSON.parse(localStorage.getItem("crr-gfx") || "null"); return !(q && q.aa === false); } catch (e) { return true; } })();
 const renderer = new THREE.WebGLRenderer({ antialias: AA_NOW, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2)); if (LITE) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
@@ -4621,7 +4628,8 @@ const setRails = m => { railMode = (m + 2) % 3; railsBtn.onclick(); };
 railsBtn.onclick = () => { railMode = (railMode + 1) % 3; railsOn = railMode === 0; railsBtn.classList.toggle("on", railMode < 2); railsBtn.textContent = ["Guard rails", "Guard rails: flush", "Guard rails: off"][railMode];
   CURBS.forEach(o => o.visible = railMode === 0 && !o.userData.gameFlush); STRIPS.forEach(o => o.visible = railMode === 1 || (railMode === 0 && !!o.userData.gameFlush)); say(["Guard rails raised", "Guard rails flush with the road (painted strips)", "All guard rails removed"][railMode]); };
 /* The printed track is flat (no kerb on any piece), so that is how the picture starts: the edge of the road as a painted strip. The button still raises the rails or takes them away. */
-railMode = 1; railsOn = false; setTimeout(() => { CURBS.forEach(o => o.visible = false); STRIPS.forEach(o => o.visible = true); railsBtn.classList.add("on"); railsBtn.textContent = "Guard rails: flush"; }, 0);
+/* (6 Dec 2026: this start-up step used to paint every rail flat a moment AFTER the game had already set its own choice - the game's "Raised" rails were there for the tyres (they lifted the car) but drawn flat: "there seem to only be flush guard rails". It now draws whatever is chosen at that moment) */
+railMode = 1; railsOn = false; setTimeout(() => { CURBS.forEach(o => o.visible = railMode === 0 && !o.userData.gameFlush); STRIPS.forEach(o => o.visible = railMode === 1 || (railMode === 0 && !!o.userData.gameFlush)); railsBtn.classList.toggle("on", railMode < 2); railsBtn.textContent = ["Guard rails", "Guard rails: flush", "Guard rails: off"][railMode]; }, 0);
 const flipBtn = document.getElementById("flipBtn"), unlBtn = document.getElementById("unlBoost"), chaseBtn = document.getElementById("chaseBtn"); flipBtn.onclick = () => { flipCar(); flipBtn.blur(); };
 unlBtn.onclick = () => { drv.unl = !drv.unl; unlBtn.classList.toggle("on", drv.unl); unlBtn.blur(); };
 chaseBtn.onclick = () => { drv.chase = !drv.chase; chaseBtn.classList.toggle("on", drv.chase); chaseBtn.blur(); if (drv.chase) { setFollow(true); camSync(); say("Chase camera: it moves by itself to show you what is coming. Drag to look round, scroll to zoom"); } };
@@ -7560,14 +7568,27 @@ const SND = (() => {
   const S = { vol: .7, on: true, cur: null, credits: MUSIC_CREDITS, credit: "Music credits are listed under Settings → Sound." };
   const els = {}, pend = new Set(); let ac = null;
   const ctx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); return ac; };
-  const el = k => { if (!SRC[k]) return null; let a = els[k]; if (!a) { a = els[k] = new Audio(); a.preload = k === "creepy" ? "none" : "auto"; a.src = SRC[k]; a.g = 1; a.lv = 0; a.k = k; a.onerror = () => { a.dead = true; }; } return a; };
+  /* (6 Dec 2026, on the user's word: "if you tap the screen once at the beginning, that's got to be enough") FOUR PLAYERS FOR ALL THE MUSIC. Every tune used to have a player of its own, and a phone lets a
+     player start only from inside a tap - each one for itself. So the menu's tune started with the tap on ENTER, but the race's tune and the tune after the race were new players: silence until the screen was
+     tapped again. Now there are four players in all, made at once. The first tap starts each of them for an instant, without sound (that is what a phone asks for), and from then on any of them may start by
+     itself. A tune takes whichever player is free (the quietest one that is not wanted), by having its file put into it. Four are enough: the tune that plays, the one fading out under it, one fetched ahead,
+     and one for a sound played once over the rest */
+  const POOL = [], deadK = new Set(), SIL = (() => { try { const n = 2205, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), W = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); }; W(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); W(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); W(36, "data"); v.setUint32(40, n * 2, true); let t = ""; for (let i = 0; i < b.length; i++) t += String.fromCharCode(b[i]); return "data:audio/wav;base64," + btoa(t); } catch (e) { return ""; } })();
+  for (let i = 0; i < 4; i++) { const a = new Audio(); a.preload = "auto"; a.g = 1; a.lv = 0; a.k = null; a.onerror = () => { if (a.k) { a.dead = true; deadK.add(a.k); } }; POOL.push(a); }
+  const el = k => { if (!SRC[k]) return null; let a = els[k]; if (a) return a;
+    a = POOL.filter(q => !q.want).sort((x, y) => (x.paused ? 0 : 1) - (y.paused ? 0 : 1) || x.lv - y.lv)[0] || POOL.slice().sort((x, y) => x.lv - y.lv)[0];
+    if (a.k) delete els[a.k]; clearInterval(a.rt); a.rt = null; try { a.pause(); } catch (e) { } a.want = false; a.k = k; a.dead = deadK.has(k); a.g = 1; a.xf = false; a.abs = false; a.paused0 = false; a.onended = null; a.loop = false; a.upTo = null; a.lv = 0; if (a.node) a.node.gain.value = 0; else a.volume = 0;
+    a.preload = k === "creepy" ? "none" : "auto"; a.src = SRC[k]; els[k] = a; return a; };
+  /* inside a tap: every player that has not yet been started from a tap is started for an instant, silent, and stopped again (unless a tune wants it meanwhile) */
+  const bless = () => { for (const a of POOL) { if (a.blessed) continue; if (!a.paused) { a.blessed = true; continue; } if (!a.getAttribute("src")) { if (!SIL) continue; a.src = SIL; } a.muted = true; let p = null; try { p = a.play(); } catch (e) { a.muted = false; continue; }
+      const fin = ok => { if (ok) a.blessed = true; if (!a.want) { try { a.pause(); } catch (e) { } } a.muted = false; }; if (p && p.then) p.then(() => fin(true), () => fin(false)); else fin(true); } };
   const wire = a => { if (a.node || a.noNode) return; const c = ctx(); if (!c) { a.noNode = true; return; } try { a.node = c.createGain(); a.node.gain.value = a.lv; c.createMediaElementSource(a).connect(a.node); a.node.connect(c.destination); a.volume = 1; } catch (e) { a.noNode = true; } };
   const level = (a, v) => { a.lv = Math.max(0, Math.min(1, v)); if (a.node) a.node.gain.value = a.lv; else a.volume = a.lv; };
   /* the level moves along an S-curve (no step at either end of a fade) */
   const ramp = (a, to, ms, done) => { const from = a.lv, t0 = performance.now(); clearInterval(a.rt); if (ms <= 0) { level(a, to); if (done) done(); return; }
     a.rt = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / ms), e = u * u * (3 - 2 * u); level(a, from + (to - from) * e); if (u >= 1) { clearInterval(a.rt); a.rt = null; if (done) done(); } }, 30); };
   /* starting: always from silence, and the ramp up begins only once the track is really playing (a track that has to load first does not jump in loud) */
-  const go = (a, to, ms) => { wire(a); level(a, 0); clearInterval(a.rt); const up = () => { if (a.want) ramp(a, to, ms); }; a.upTo = [to, ms]; const p = a.play(); if (p && p.then) p.then(up, () => { if (a.want && a.paused) pend.add(a); }); else up(); };
+  const go = (a, to, ms) => { wire(a); level(a, 0); clearInterval(a.rt); const up = () => { if (a.want) ramp(a, to, ms); }; a.upTo = [to, ms]; a.muted = false; const p = a.play(); if (p && p.then) p.then(() => { a.blessed = true; up(); }, () => { if (a.want && a.paused) pend.add(a); }); else up(); };
   const fadeOut = (a, ms) => { a.want = false; pend.delete(a); ramp(a, 0, ms ?? FOUT, () => { if (!a.want) a.pause(); }); };
   /* a browser only lets sound start from a tap or a key: whatever was asked for before that starts (fading in) with the first one */
   /* (round 83) a phone counts only the END of a tap as the tap that lets sound start (touchend, pointerup, click), not the touch going down: the first touch's
@@ -7575,15 +7596,15 @@ const SND = (() => {
      tries again whatever should be playing and is not (the tune of the moment as well as any held back), and nothing already playing is touched */
   const unlock = () => { if (ac && ac.state !== "running" && ac.state !== "closed") { ac.resume().catch(() => {});   /* (a phone's sound may be 'suspended' or 'interrupted': either way it is woken, and a
       moment of silence played through it from inside the tap, which is what wakes an iPhone's) */ try { const b = ac.createBuffer(1, 1, 22050), z = ac.createBufferSource(); z.buffer = b; z.connect(ac.destination); z.start(0); } catch (e) { } }
-    const L = new Set(pend); pend.clear(); const c = S.cur && els[S.cur]; if (c && c.want && !c.dead) L.add(c);
+    try { bless(); } catch (e) { } const L = new Set(pend); pend.clear(); const c = S.cur && els[S.cur]; if (c && c.want && !c.dead) L.add(c);
     for (const a of L) if (a.want && a.paused && !a.dead) { const u = a.upTo || [S.vol * a.g, FIN]; go(a, u[0], u[1]); } };
   for (const ev of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(ev, unlock, true);
   /* (6 Dec 2026) the tune is also tried again whenever the page comes back to the front or gets the focus: a browser that already trusts the page (it has been played on before, or sound was allowed for it) starts it then with no tap at all */
   for (const ev of ["focus", "pageshow"]) addEventListener(ev, () => { try { unlock(); } catch (e) {} }); document.addEventListener("visibilitychange", () => { if (!document.hidden) try { unlock(); } catch (e) {} });
-  S.has = k => !!SRC[k] && !(els[k] && els[k].dead);
+  S.has = k => !!SRC[k] && !deadK.has(k); S.pool = () => POOL.map(a => [a.k, !!a.blessed, a.paused, !!a.want, +a.lv.toFixed(2)]);
   S.lvl = k => { const a = els[k]; return a ? [+a.lv.toFixed(3), a.paused, !!a.want] : null; };   /* (for the tests: a tune's level, whether it is paused, whether it is wanted) */
   /* (round 83) a tune that will be wanted soon is fetched ahead (the post-race tune, during the race), so that it can fade in the moment it is asked for */
-  S.preload = k => { if (!S.has(k)) return; const a = el(k); if (a && a.paused && a.readyState < 3) { a.preload = "auto"; try { if (a.networkState === 0 || a.networkState === 3) a.load(); } catch (e) { } } };
+  S.preload = k => { if (!S.has(k)) return; if (!els[k] && !POOL.some(q => !q.want && q.paused)) return;   /* (only into a player that is free) */ const a = el(k); if (a && a.paused && a.readyState < 3) { a.preload = "auto"; try { if (a.networkState === 0 || a.networkState === 3) a.load(); } catch (e) { } } };
   /* one tune: asking for the one already playing changes nothing, asking for another fades across, asking for none fades out */
   S.music = (k, o = {}) => { k = k && S.has(k) ? k : null; if (k === S.cur && (!k || (els[k] && els[k].want))) return; const old = S.cur && els[S.cur]; if (old) fadeOut(old, o.fade ?? FOUT);
     if (!o.inList) { S.listKeys = null; S.listName = null; } S.cur = k; if (!k || !S.on) return; const a = el(k); a.want = true; a.loop = !!o.loop || (!S.listKeys && !o.once); a.onended = () => { if (S.cur === k && S.listKeys) S.next(); else if (o.once && S.cur === k) { a.want = false; S.cur = null; } }; a.xf = false;
@@ -7610,7 +7631,7 @@ const SND = (() => {
     for (const k in els) { const a = els[k]; if (a.abs && a.want) continue; if (!S.on) { if (a.want) { const keep = k === S.cur; fadeOut(a, 700); if (keep) a.paused0 = true; } } else if (a.want) ramp(a, S.vol * a.g, 150); }
     if (S.on && !was && S.cur) { const k = S.cur, a = el(k); a.want = true; go(a, S.vol * a.g, FIN); } };
   S.finish = () => false; S.MENU = MENU_TRACKS; S.RACE = RACE_TRACKS.length ? RACE_TRACKS : MENU_TRACKS; S.TITLES = TITLES; S.INTRO = INTRO_TRACKS;
-  /* (so the first track is ready the moment it is wanted) */ S.preload = keys => { for (const k of keys) { const a = el(k); if (a && a.preload !== "auto") a.preload = "auto"; } };
+  /* (so the first track is ready the moment it is wanted: one name or a list; only the first of a list is fetched ahead - there are four players, not one for each tune) */ { const one = S.preload; S.preload = keys => { const L = [].concat(keys || []); if (L.length) one(L[0]); }; }
   return S; })();
 if (window.__dbg) window.__dbg.SND = SND;
 
@@ -8191,7 +8212,10 @@ const SNOWCAP = (() => { const S = { done: false, stage: "", n: 0 }; let job = n
   const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), w = zf * zf * (3 - 2 * zf); return (hs(xi, zi) * (1 - u) + hs(xi + 1, zi) * u) * (1 - w) + (hs(xi, zi + 1) * (1 - u) + hs(xi + 1, zi + 1) * u) * w; };
   const fbm = (x, z) => vn(x * .9, z * .9) * .6 + vn(x * 2.3 + 7, z * 2.3 - 3) * .3 + vn(x * 5.1, z * 5.1) * .1;
   const _r = new THREE.Ray(new V3(), new V3(0, -1, 0)), _n = new V3();
-  const castAll = (Hs, x, z) => { _r.origin.set(x, 60, z); let best = null; for (const H of Hs) { if (!H || !H.bvh) continue; if (H.box && (x < H.box.min.x - .01 || x > H.box.max.x + .01 || z < H.box.min.z - .01 || z > H.box.max.z + .01)) continue; const h = H.bvh.raycastFirst(_r, THREE.DoubleSide); if (h && (!best || h.point.y > best.y)) { _n.copy(h.face.normal); if (_n.y < 0) _n.negate(); best = { y: h.point.y, ny: _n.y, nx: _n.x, nz: _n.z }; } } return best; };
+  const castAll = (Hs, x, z) => { _r.origin.set(x, 60, z); let best = null; for (const H of Hs) { if (!H || !H.bvh) continue; if (H.box && (x < H.box.min.x - .01 || x > H.box.max.x + .01 || z < H.box.min.z - .01 || z > H.box.max.z + .01)) continue; let h = H.bvh.raycastFirst(_r, THREE.DoubleSide);
+      /* (round 100: a thing that was still when the solids were made and has moved since - a platform of the Ferris wheel - is not there any more: no snow is laid where it stood) */
+      if (h && H.nDead && SOLID.deadTri && SOLID.deadTri(H, h.faceIndex)) { h = null; try { for (const q of H.bvh.raycast(_r, THREE.DoubleSide)) if (!SOLID.deadTri(H, q.faceIndex) && (!h || q.point.y > h.point.y)) h = q; } catch (e) { h = null; } }
+      if (h && (!best || h.point.y > best.y)) { _n.copy(h.face.normal); if (_n.y < 0) _n.negate(); best = { y: h.point.y, ny: _n.y, nx: _n.x, nz: _n.z }; } } return best; };
   /* one field of samples: a sparse grid of step f; for each cell its height and the up-ness of what is there */
   const field = f => { const M = new Map(); return { f, M, key: (i, j) => i * 100003 + j, get(i, j) { return M.get(i * 100003 + j); }, set(i, j, v) { M.set(i * 100003 + j, v); } }; };
   /* the sheet: vertices where there is snow, two triangles in every square of four that lie on one surface, a skirt down at every edge with a lip hanging over */
@@ -8243,27 +8267,49 @@ const SNOWCAP = (() => { const S = { done: false, stage: "", n: 0 }; let job = n
     for (const [, ix] of T) { const map = new Map(), P = [], D = [], N = [], I = []; for (const v of ix) { let n = map.get(v); if (n === undefined) { n = P.length / 3; map.set(v, n); P.push(o.P[v * 3], o.P[v * 3 + 1], o.P[v * 3 + 2]); D.push(o.D[v * 3], o.D[v * 3 + 1], o.D[v * 3 + 2]); N.push(NN[v * 3], NN[v * 3 + 1], NN[v * 3 + 2]); } I.push(n); }
       const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute("aDown", new THREE.Float32BufferAttribute(D, 3)); ge.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); ge.setIndex(I); ge.computeBoundingSphere();
       const m = new THREE.Mesh(ge, mat); m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { noSolid: true, noBatch: true, siNo: true, noPillar: true, noClip: true, noSnow: true }); scene.add(m); list.push(m); } };
+  const ICELL = 14, _iq = new THREE.Quaternion(), _ie = new THREE.Euler(), iceC = []; let iceGeo = null, iceMat = null;
+  const iceAdd = (list, mk, i0) => { const by = new Map(), m4 = new THREE.Matrix4(); list.forEach((c, i) => { const k = Math.floor(c[0] / ICELL) * 4096 + Math.floor(c[2] / ICELL); let L = by.get(k); if (!L) by.set(k, L = []); L.push(i); });
+    for (const L of by.values()) { const m = new THREE.InstancedMesh(iceGeo, iceMat, L.length); let h = 0; L.forEach((i, j) => { mk(i0 + i, list[i], m4); m.setMatrixAt(j, m4); h = Math.max(h, list[i][3]); }); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.frustumCulled = true; m.castShadow = false;
+      Object.assign(m.userData, { noSolid: true, noBatch: true, siNo: true, noPillar: true, noClip: true, noSnow: true }); ice.add(m); iceC.push({ m, h, c: m.boundingSphere.center.clone(), r: m.boundingSphere.radius }); } };
+  const _icp = new V3(); const iceLod = () => { if (!ice || !iceC.length) return; let cam = null; try { cam = camera; } catch (e) { } if (!cam || !cam.isPerspectiveCamera) { for (const q of iceC) if (!q.m.visible) q.m.visible = true; return; }
+    _icp.setFromMatrixPosition(cam.matrixWorld); const K = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); for (const q of iceC) { const d = Math.max(.01, _icp.distanceTo(q.c) - q.r), px = q.h * K / d, v = q.m.visible ? px >= 1.3 : px >= 1.6; if (v !== q.m.visible) q.m.visible = v; } };
   const finish = (out, og) => { const U = WINTER.U, sm = snowMat(U); meshT = []; tiled(out, sm, meshT); tiled(og, sm, meshT); S.tris = (out.I.length + og.I.length) / 3;
     // the icicles: one instanced cone, the point down, a little blue and clear
     const L = out.ICE; if (L.length) { const ge = new THREE.ConeGeometry(1, 1, 6, 1, false).rotateX(Math.PI).translate(0, -.5, 0), mat = new THREE.MeshStandardMaterial({ color: 0xe2f4ff, roughness: .08, metalness: .05, transparent: true, opacity: .86, emissive: 0x1d3340 });
       mat.onBeforeCompile = sh => { sh.uniforms.uSnow = U; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uSnow;").replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.y *= smoothstep(.35, 1., uSnow); transformed.xz *= .3 + .7 * uSnow;"); }; mat.customProgramCacheKey = () => "icicle";
-      ice = new THREE.InstancedMesh(ge, mat, L.length); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); L.forEach((c, i) => { m4.compose(new V3(c[0], c[1], c[2]), q.setFromEuler(e.set((hs(i, 1) - .5) * .12, hs(i, 2) * 6, (hs(i, 3) - .5) * .12)), new V3(c[4], c[3], c[4])); ice.setMatrixAt(i, m4); });
-      ice.instanceMatrix.needsUpdate = true; ice.computeBoundingSphere(); ice.frustumCulled = false; ice.castShadow = false; Object.assign(ice.userData, { noSolid: true, noBatch: true, siNo: true, noPillar: true, noClip: true, noSnow: true }); scene.add(ice); }
+      /* (round 100: the icicles were ONE drawing of all 7,600 of them - 138,000 triangles sent to the graphics card in every frame, wherever the camera looked, the largest single thing in the picture and
+         four fifths of it outside the view. They are now in clusters, one for each 14-unit square of the table: a cluster outside the camera's view is not drawn at all (the renderer's own check, by the
+         cluster's bounding sphere), and one so far away that its tallest icicle is smaller than a dot and a half of the screen is hidden too (tick, below) */
+      iceGeo = ge; iceMat = mat; ice = new THREE.Group(); ice.userData.noSolid = ice.userData.noBatch = ice.userData.noPillar = ice.userData.noClip = ice.userData.noSnow = true; scene.add(ice);
+      iceAdd(L, (i, c, m4) => m4.compose(new V3(c[0], c[1], c[2]), _iq.setFromEuler(_ie.set((hs(i, 1) - .5) * .12, hs(i, 2) * 6, (hs(i, 3) - .5) * .12)), new V3(c[4], c[3], c[4])), 0); }
     S.ice = L.length; S.done = true; S.stage = "done"; };
   /* the mechanisms, once solid.js has all their still parts: a finer grid over each, snow on whatever is uppermost there, icicles from its edges */
   const runMech = function* () { const D = SOLID.dbg(), A = D.A, BS = (D.BS || []).filter(H => H && H.bvh && H.box); if (!BS.length) return; const f = .06, out = { P: [], D: [], I: [], ICE: [] }; let n = 0;
     for (const H of BS) { const F = field(f), b = H.box; if (b.max.y < .3) continue; for (let i = Math.floor(b.min.x / f) - 1; i <= Math.ceil(b.max.x / f) + 1; i++) { for (let j = Math.floor(b.min.z / f) - 1; j <= Math.ceil(b.max.z / f) + 1; j++) { const x = i * f, z = j * f, h = castAll([H], x, z); n++; if (!h || h.y < .3) continue; const a = castAll([A], x, z); if (a && a.y > h.y + .02) continue; F.set(i, j, { y: h.y, nx: h.nx, ny: h.ny, nz: h.nz, s: h.ny > .6 }); } if (n > 2500) { n = 0; yield; } }
       sheet(F, .05, 1, out); yield; }
     if (!out.I.length) return; tiled(out, meshT[0] ? meshT[0].material : snowMat(WINTER.U), meshT);
-    if (out.ICE.length && ice) { const old = ice, n0 = old.count, L = out.ICE, ni = new THREE.InstancedMesh(old.geometry, old.material, n0 + L.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < n0; i++) { old.getMatrixAt(i, m4); ni.setMatrixAt(i, m4); }
-      L.forEach((c, k) => { const i = n0 + k; m4.compose(new V3(c[0], c[1], c[2]), q.setFromEuler(e.set(0, hs(i, 2) * 6, 0)), new V3(c[4] * .8, c[3], c[4] * .8)); ni.setMatrixAt(i, m4); }); ni.instanceMatrix.needsUpdate = true; ni.frustumCulled = false; Object.assign(ni.userData, old.userData); scene.remove(old); scene.add(ni); ice = ni; }
+    if (out.ICE.length && ice) { const n0 = S.ice || 0; iceAdd(out.ICE, (i, c, m4) => m4.compose(new V3(c[0], c[1], c[2]), _iq.setFromEuler(_ie.set(0, hs(i, 2) * 6, 0)), new V3(c[4] * .8, c[3], c[4] * .8)), n0); S.ice = n0 + out.ICE.length; }
     S.mechTris = out.I.length / 3; };
+  /* (round 100, on the user's word: "the snow on the platforms of the Ferris wheel just floats there instead of following the platforms: make it follow, or make it disappear") The snow is laid once, on
+     what stands still. A thing that was still then and moves later - a platform of the wheel between two races, a boat - left its snow hanging in the air. Now, the moment the solid module sees such a
+     thing move (SOLID.killed: where it stood), the snow and the icicles that were laid on that place are taken away (its triangles are dropped from the snow's pieces there: a few thousandths of a second,
+     once). The snow on everything that never moves is untouched */
+  let killN = 0; const prune = boxes => { if (!meshT || !boxes.length) return 0; const B = boxes.map(b => { const q = b.clone(); q.min.x -= .1; q.min.z -= .1; q.max.x += .1; q.max.z += .1; q.min.y -= .08; q.max.y += .4; return q; }), all = new THREE.Box3(); for (const q of B) all.union(q); let cut = 0;
+    for (const m of meshT) { const g = m.geometry; if (!g || !g.index) continue; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox.intersectsBox(all)) continue; const near = B.filter(q => q.intersectsBox(g.boundingBox)); if (!near.length) continue; const p = g.attributes.position.array, ix = g.index.array, keep = []; let dropped = 0;
+      for (let t = 0; t < ix.length; t += 3) { const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, x = (p[a] + p[b] + p[c]) / 3, y = (p[a + 1] + p[b + 1] + p[c + 1]) / 3, z = (p[a + 2] + p[b + 2] + p[c + 2]) / 3; let inb = false; for (const q of near) if (x >= q.min.x && x <= q.max.x && z >= q.min.z && z <= q.max.z && y >= q.min.y && y <= q.max.y) { inb = true; break; } if (inb) dropped++; else keep.push(ix[t], ix[t + 1], ix[t + 2]); }
+      if (dropped) { g.setIndex(keep); cut += dropped; } }
+    for (const q of iceC) { const im = q.m; if (q.c.x + q.r < all.min.x || q.c.x - q.r > all.max.x || q.c.z + q.r < all.min.z || q.c.z - q.r > all.max.z) continue; const m4 = new THREE.Matrix4(), e = m4.elements; let ch = false;
+      for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); const x = e[12], y = e[13], z = e[14]; if (!(e[0] || e[5] || e[10])) continue; if (x < all.min.x || x > all.max.x || z < all.min.z || z > all.max.z) continue; for (const b of B) if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && y >= b.min.y - .5 && y <= b.max.y) { m4.makeScale(0, 0, 0); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); ch = true; cut++; break; } }
+      if (ch) im.instanceMatrix.needsUpdate = true; }
+    return cut; };
+  S.pruned = 0;
   /* each frame: a few milliseconds of work while the snow is being made (more while the race screen is not up); then just show or hide it */
   S.tick = dt => { const k = WINTER.U.value; if (!S.done && !job) { if (!(WINTER.on || k > 0) || typeof SOLID === "undefined" || !SOLID.on) return; waitT += dt; if (waitT < .5) return; job = run(); }
     if (job) { const t0 = performance.now(), bud = document.body.classList.contains("gRun") ? (typeof LITE !== "undefined" && LITE ? 0 : 2) : 9; if (!bud) return; while (performance.now() - t0 < bud) { const r = job.next(); if (r.done) { job = null; break; } } if (job) return; }
     if (S.done && !mechDone) { mechWait += dt; const D = SOLID.dbg(); if (mechWait > 4 && (!D.BS || D.BS.length) && (mechWait > 45 || (S.lastBS === (D.BS ? D.BS.length : 0) && mechWait > 8))) { mechDone = true; job = runMech(); } S.lastBS = D.BS ? D.BS.length : 0; }
+    try { const KL = SOLID.killed; if (S.done && KL && KL.length > killN) { const nb = KL.slice(killN); killN = KL.length; S.pruned += prune(nb); } } catch (e) { }
     const hide = document.body.classList.contains("mech") || document.body.classList.contains("tiles") || document.body.classList.contains("trk"), show = k > .01 && !hide && CITY.g.visible !== false && !(typeof EGG !== "undefined" && EGG.on);
-    if (meshT) for (const m of meshT) m.visible = show; if (ice) ice.visible = show; };
+    if (meshT) for (const m of meshT) m.visible = show; if (ice) { ice.visible = show; if (show) iceLod(); } };
   return S; })();
 { const c1 = FRAME.c; FRAME.c = dt => { if (c1) c1(dt); try { SNOWCAP.tick(dt); } catch (e) { console.warn("snowcap", e); SNOWCAP.tick = () => { }; } }; }
 if (window.__dbg) window.__dbg.SNOWCAP = SNOWCAP;
@@ -10117,10 +10163,10 @@ const PERF = (() => {
   /* (round 82) the look round the scene every three seconds (for things new, and instanced meshes to draw by parts), in slices of under a millisecond a frame:
      the whole scene at once, twice over, was a stutter on a phone every three seconds. One walk does both looks; what a car, a plate or the baked meshes hold is
      looked at for instanced meshes only, as before */
-  let sStack = null, sFlag = null, sCars = null;
+  let sStack = null, sFlag = null, sCars = null; const INSH = new Set();
   const scanSlice = budget => { const t0 = performance.now(); if (!sStack) { sStack = [scene]; sFlag = [0]; sCars = new Set(CARS.map(c => c.mesh)); } let n = 0;
     while (sStack.length) { const o = sStack.pop(); let f = sFlag.pop(); if (o.userData.gameHid || (o !== scene && !o.parent)) continue; if (!f && (sCars.has(o) || o === PG || o.userData.tilePlate)) f = 1;
-      if (o.isInstancedMesh && !SI.has(o) && !o.userData.siNo && siFit(o)) { siMake(o); n |= 15; } if (!f && o.isMesh && !seen.has(o) && o.layers.mask === 1 && plain(o)) reg(o);
+      if (o.isInstancedMesh && !SI.has(o) && !o.userData.siNo && siFit(o)) { siMake(o); n |= 15; } else if (LITE_ && o.isInstancedMesh && o.name !== "baked" && o.castShadow && !SI.has(o)) INSH.add(o);   /* (round 100: the small families that keep their own drawing: see the shadow map, below) */ if (!f && o.isMesh && !seen.has(o) && o.layers.mask === 1 && plain(o)) reg(o);
       /* (a phone: a see-through material seen from both sides is drawn by three.js in two passes, back then front, and each pass marks the material as changed, which
          makes the renderer work out its shader afresh, twice a frame per material: one pass, on LITE) */
       if (LITE_ && o.material && !Array.isArray(o.material) && o.material.transparent && o.material.side === THREE.DoubleSide && !o.material.forceSinglePass) o.material.forceSinglePass = true;
@@ -10282,7 +10328,7 @@ const PERF = (() => {
      Anything about it that changes (where it is, its copies, shown or hidden, its material) is seen at once: the stand-in is made again, or given up. */
   const SI = new Map(), _m4 = new THREE.Matrix4(), _m4b = new THREE.Matrix4(), _m4c = new THREE.Matrix4();
   const siFit = o => { if (!o.isInstancedMesh || o.name === "baked" || o.layers.mask !== 1 || o.count < 4 || o.isSkinnedMesh || o.morphTargetInfluences || !o.geometry || !o.geometry.attributes.position || Array.isArray(o.material) || !o.material || o.material.transparent || o.material.visible === false || o.onBeforeRender !== BASE_OBR || o.onAfterRender !== BASE_OAR) return false;
-    const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; return n * o.count >= 6000 && Math.abs(o.matrixWorld.determinant()) > 1e-9 && live(o); };
+    const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; return n * o.count >= (LITE_ && window.GAME ? 400 : 6000) /* (round 100: in the phone's game the smaller families too - lamps, benches, rail posts: some forty drawings a frame, most of them of things outside the view) */ && Math.abs(o.matrixWorld.determinant()) > 1e-9 && live(o); };
   /* (a mirrored thing, like the room's reflection under the floor: the stand-in itself is mirrored top to bottom, so the faces still turn the right way, and each copy is given its place through that mirror) */
   const FLIP = new THREE.Matrix4().makeScale(1, -1, 1);
   const siFill = s => { const o = s.o, n = o.count, g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const bs = g.boundingSphere; s.n = n; s.flip = o.matrixWorld.determinant() < 0; s.slot = new Float32Array(n * 16); s.cen = new Float32Array(n * 3); s.rad = new Float32Array(n); s.vis = new Uint8Array(n);
@@ -10370,17 +10416,17 @@ const PERF = (() => {
     if (!on) { if (lodWas) { lodWas = false; for (const p of PG.children) if (p.userData.lod) p.visible = true; for (const G of IG.values()) { for (const r of G.recs) if (r && r.lh) { r.lh = false; G.slot.set(r.ilv ? r.snap : ZERO16, r.ii * 16); G.dirty = true; } if (G.dirty) pack(G); } for (const s of SI.values()) { s.vis.fill(1); siPack(s); } } return; }
     lodWas = true; camera.updateMatrixWorld(); _cp.setFromMatrixPosition(camera.matrixWorld); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     _sd.copy(sun.target.position).sub(sun.position).normalize(); const down = Math.max(.15, -_sd.y);
-    const K = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); let hid = 0, shown = 0, ih = 0, shOff = 0;
+    const K = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), LK = S.lodK > 0 ? S.lodK : 1; let hid = 0, shown = 0, ih = 0, shOff = 0;   /* (lodK: the game's opening film asks for 2 - there, with the whole table in view and the camera always moving, what is smaller than three dots is left out: round 100) */
     const shadowSeen = box => { const L = (box.max.y - FLOORY) / down; _sb.copy(box); _sb2.copy(box).translate(_cp.set(0, 0, 0).addScaledVector(_sd, L)); _sb.union(_sb2); return _fr.intersectsBox(_sb); };
     if (camera.parent) _cp.setFromMatrixPosition(camera.matrixWorld); else _cp.copy(camera.position); const cx = _cp.x, cy = _cp.y, cz = _cp.z;
-    for (const p of PG.children) { const L = p.userData.lod; if (!L) continue; _cp.set(cx, cy, cz); const d = Math.max(.01, L.box.distanceToPoint(_cp)), px = L.rm * K / d, lim = L.sh ? 3 : 1.5;
+    for (const p of PG.children) { const L = p.userData.lod; if (!L) continue; _cp.set(cx, cy, cz); const d = Math.max(.01, L.box.distanceToPoint(_cp)), px = L.rm * K / d, lim = (L.sh ? 3 : 1.5) * LK;
       let v = !L.c || (p.visible ? px >= lim * .8 : px >= lim); if (v && L.sh && !shadowSeen(L.box)) { v = false; shOff++; } if (v !== p.visible) p.visible = v; if (v) shown++; else hid++; }
     for (const G of IG.values()) { const A = G.slot; for (const r of G.recs) { if (!r) continue; const e = r.snap, dx = e[12] - cx, dy = e[13] - cy, dz = e[14] - cz, d = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz) - r.ir), px = r.ir * K / d;
-        let h = r.lh ? px < 1.5 : px < 1.2; if (!h) { const L = (e[13] + r.ir - FLOORY) / down; _ss.center.set(e[12] + _sd.x * L / 2, e[13] + _sd.y * L / 2, e[14] + _sd.z * L / 2); _ss.radius = r.ir + L / 2; if (!_fr.intersectsSphere(_ss)) h = true; }
+        let h = r.lh ? px < 1.5 * LK : px < 1.2 * LK; if (!h) { const L = (e[13] + r.ir - FLOORY) / down; _ss.center.set(e[12] + _sd.x * L / 2, e[13] + _sd.y * L / 2, e[14] + _sd.z * L / 2); _ss.radius = r.ir + L / 2; if (!_fr.intersectsSphere(_ss)) h = true; }
         if (h !== r.lh) { r.lh = h; A.set(r.ilv && !h ? e : ZERO16, r.ii * 16); G.dirty = true; } if (h) ih++; } }
     let sh2 = 0; for (const s of SI.values()) { if (!s.P.visible) continue; const C = s.cen, Rr = s.rad, V = s.vis, cs = s.P.castShadow; let ch = s.dirty;
       for (let i = 0; i < s.n; i++) { const x = C[i * 3], y = C[i * 3 + 1], z = C[i * 3 + 2], r = Rr[i], dx = x - cx, dy = y - cy, dz = z - cz, d = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz) - r), px = r * K / d;
-        let v = V[i] === 1 ? px >= 1.2 : px >= 1.5; if (v) { if (cs) { const L = (y + r - FLOORY) / down; _ss.center.set(x + _sd.x * L / 2, y + _sd.y * L / 2, z + _sd.z * L / 2); _ss.radius = r + L / 2; } else { _ss.center.set(x, y, z); _ss.radius = r; } v = _fr.intersectsSphere(_ss); }
+        let v = V[i] === 1 ? px >= 1.2 * LK : px >= 1.5 * LK; if (v) { if (cs) { const L = (y + r - FLOORY) / down; _ss.center.set(x + _sd.x * L / 2, y + _sd.y * L / 2, z + _sd.z * L / 2); _ss.radius = r + L / 2; } else { _ss.center.set(x, y, z); _ss.radius = r; } v = _fr.intersectsSphere(_ss); }
         const vv = v ? 1 : 0; if (vv !== V[i]) { V[i] = vv; ch = true; } if (!v) sh2++; } if (ch) siPack(s); }
     S.lodStat.hid = hid; S.lodStat.shown = shown; S.lodStat.ih = ih; S.lodStat.shOff = shOff; S.lodStat.siHid = sh2; };
   const siPack = s => { s.dirty = false; const D = s.P.instanceMatrix.array, o = s.o, IC = o.instanceColor, PC = s.P.instanceColor; let k = 0; for (let i = 0; i < s.n; i++) { if (s.vis[i] !== 1) continue; for (let j = 0; j < 16; j++) D[k * 16 + j] = s.slot[i * 16 + j]; if (IC && PC) { PC.array[k * 3] = IC.array[i * 3]; PC.array[k * 3 + 1] = IC.array[i * 3 + 1]; PC.array[k * 3 + 2] = IC.array[i * 3 + 2]; } k++; }
@@ -10400,6 +10446,12 @@ const PERF = (() => {
       for (const o of SHC) { if (!o.castShadow) continue; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements, k = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])), rr = g.boundingSphere.radius * k;
         let cut = rr < lim; if (!cut) { _sc2.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const L = Math.max(0, (_sc2.y + rr - FLOORY) / down); _ss2.center.copy(_sc2).addScaledVector(_sd2, L / 2); _ss2.radius = rr + L / 2; cut = !_fr2.intersectsSphere(_ss2); }
         if (cut) { o.castShadow = false; off.push(o); } }
+      /* (round 100) THE SMALL INSTANCED FAMILIES - one, two, a dozen copies of a screw, a bracket, a lamp's foot - were each a drawing of their own in the shadow map: some 130 drawings for 13,000 triangles,
+         every time the map is drawn. A copy whose whole size is under two and a half dots of the map (17 to 68 cm of the town... in the model's own measure 0.17 to 0.68 units) casts nothing that can be
+         told from the map's own grain: such a family is left out of the map (and only of the map) */
+      { const lim2 = (shc.right - shc.left) / Math.max(1, sun.shadow.mapSize.x) * 2.5; let n2 = 0; for (const o of INSH) { if (!o.parent || SI.has(o)) { INSH.delete(o); continue; } if (!o.castShadow || !o.visible) continue; const g = o.geometry; if (!g || !g.attributes.position) continue;
+          if (o._shV !== o.instanceMatrix.version) { o._shV = o.instanceMatrix.version; if (!g.boundingSphere) g.computeBoundingSphere(); const e0 = o.matrixWorld.elements, k0 = Math.sqrt(Math.max(e0[0] * e0[0] + e0[1] * e0[1] + e0[2] * e0[2], e0[4] * e0[4] + e0[5] * e0[5] + e0[6] * e0[6], e0[8] * e0[8] + e0[9] * e0[9] + e0[10] * e0[10])); let ks = 0; const A = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) { const b = i * 16; ks = Math.max(ks, A[b] * A[b] + A[b + 1] * A[b + 1] + A[b + 2] * A[b + 2], A[b + 4] * A[b + 4] + A[b + 5] * A[b + 5] + A[b + 6] * A[b + 6], A[b + 8] * A[b + 8] + A[b + 9] * A[b + 9] + A[b + 10] * A[b + 10]); } o._shR = g.boundingSphere.radius * k0 * Math.sqrt(ks); }
+          if (o._shR < lim2) { o.castShadow = false; off.push(o); n2++; } } S.shc.inst = n2; }
       S.shc.off = off.length; S.shc.of = SHC.length;
       try { return SMr.apply(this, arguments); } finally { for (const o of off) o.castShadow = true; } }; }
   /* (round 82) forget for good the things that will never be drawn again (the game's hidden screws: half of all the things looked at each frame) */
@@ -10433,6 +10485,9 @@ const PERF = (() => {
   let prX = 1, every = 1, fN = 0, userFx = null;
   const apply = (L, quiet) => { L = clamp(L | 0, 0, 3); S.level = L; const q = LV[L]; renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, q.pr * (L === 3 ? pxUp : 1)) * prX));
     if (sun.shadow.mapSize.x !== q.sm) { sun.shadow.mapSize.set(q.sm, q.sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    /* (6 Dec 2026: on a phone the shadow picture is small - one of its dots is 7 to 27 cm of the town - and a wall the sun grazes, such as the skirts of the up-and-down platforms, was striped with its own
+       shadow ("ugly artefacts on the guard walls"). The shadow is now looked up a dot's width off the surface, which is what removes the stripes; on a computer, where a dot is 5 mm, nothing changes) */
+    if (typeof LITE !== "undefined" && LITE) { const shc = sun.shadow.camera; sun.shadow.normalBias = Math.min(.2, .95 * (shc.right - shc.left) / q.sm); }
     const ty = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; if (renderer.shadowMap.type !== ty) { renderer.shadowMap.type = ty; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); }
     every = q.every; if (every === 1) renderer.shadowMap.autoUpdate = true; if (typeof LGRID !== "undefined" && LGRID.setOn) LGRID.setOn(L >= 2); if (typeof LPOOL !== "undefined" && LPOOL.setN) LPOOL.setN(q.lp);
     if (typeof ART !== "undefined" && ART.setFx && userFx === null && ART.fx !== q.fx) { ART.setFx(q.fx); const b = $("fxBtn"); if (b) b.classList.toggle("on", q.fx); }
@@ -10466,7 +10521,7 @@ const PERF = (() => {
   const guess = (() => { try { const gl = renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"), n = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ""; S.gpu = n; return /swiftshader|llvmpipe|software|basic render/i.test(n) ? 0 : /intel/i.test(n) ? (/arc|iris\(r\) xe|iris xe/i.test(n) ? 2 : 1) : /radeon (r[2-7]|hd)|geforce (gt|[2-9]\d\dm|mx1)|mali-[t4]|adreno \(tm\) [2-5]\d\d|powervr/i.test(n) ? 2 : 3; } catch (e) { return 3; } })();
 
   // ---- every frame (just before the picture is drawn) ----
-  FRAME.q = () => { const now = performance.now(); fN++; baked(now); auto(now); if (every > 1) { renderer.shadowMap.autoUpdate = false; if (fN % every === 0 || held) renderer.shadowMap.needsUpdate = true; } };
+  FRAME.q = () => { const now = performance.now(); fN++; baked(now); auto(now); { const ev = S.shEvery > every ? S.shEvery : every;   /* (shEvery: the game's opening film asks for every third frame on a phone: round 100) */ if (ev > 1) { renderer.shadowMap.autoUpdate = false; if (fN % ev === 0 || held) renderer.shadowMap.needsUpdate = true; } } };
   /* (round 83) the game's menus settle the scene without drawing it (main.js settleFrame): the baking goes on, the picture quality is not judged (nothing is drawn) */
   S.settle = () => { const now = performance.now(); fN++; baked(now, true); };
   /* (6 Dec 2026) A PICTURE TAKEN OUTSIDE THE FRAME LOOP (the game's menus stand over one, game.js STILL.snap): while the scene settles undrawn, the pieces that are drawn by parts (the
@@ -11744,7 +11799,9 @@ const SOLID = (() => {
      Whether a thing has moved is told by FRAME.mwf (main.js): its place is only compared if it has been worked out again since the last look. */
   const moved = c => { const o = c.o; if (c.chk !== undefined && (o._mwF | 0) <= c.chk && (!o.isInstancedMesh || (o.instanceMatrix.version === c.iv && o.count === c.ic)) && o.parent) { c.chk = FRAME.mwf - 1; return false; }
     c.chk = FRAME.mwf - 1; if (o.isInstancedMesh) { c.iv = o.instanceMatrix.version; c.ic = o.count; } const f = fp(o); if (c.f === undefined || c.f === 0) { c.f = f; return false; } if (f === c.f) return false; c.f = f; return true; };
-  const kill = c => { const H = c.H; if (!H) return; const i = H.list.indexOf(c); if (i >= 0 && !H.dead[i]) { H.dead[i] = 1; H.nDead++; } c.H = null; };
+  /* (round 100) S.killed: the box of every part that was solid and then began to move, where it stood (the snow that was laid on it is taken away: winter.js) */
+  S.killed = [];
+  const kill = c => { const H = c.H; if (!H) return; const i = H.list.indexOf(c); if (i >= 0 && !H.dead[i]) { H.dead[i] = 1; H.nDead++; try { if (c.bb && S.killed.length < 4000) S.killed.push(c.bb.clone()); } catch (e) { } } c.H = null; };
   const addEx = list => { if (!list.length) return; const H = build(list); if (!H) return; for (const c of list) c.H = H; EX.push(H);
     if (EX.length > 8) { const all = []; for (const h of EX) h.list.forEach((c, i) => { if (!h.dead[i]) all.push(c); }); EX.length = 0; const M = build(all); if (M) { for (const c of all) c.H = M; EX.push(M); } }
     S.tris = (A ? A.tris : 0) + BS.reduce((n, h) => n + h.tris, 0) + EX.reduce((n, h) => n + h.tris, 0); };
@@ -11784,6 +11841,7 @@ const SOLID = (() => {
   S.step = h => { const p = drv.p; for (let j = 0; j < SPH.length; j++) { const c = C[j]; if (!c.on) continue; _q.copy(SPH[j]).applyQuaternion(drv.q).add(p); const d = _w.subVectors(_q, c.p).dot(c.n), pen = RS - d; if (pen <= 0) continue;
       _r.copy(c.n).multiplyScalar(-RS).add(_q).sub(p); const j0 = contact(_r, c.n, Math.min(pen, .25), null, .25, .5, h); if (j0 > 0) { drv.sHit = Math.max(drv.sHit || 0, j0); if (c.low) { drv.sLow = true; drv.sLowY = c.py; } } } };
   S.dbg = () => ({ A, B, BS, EX, C, surfaceAt });
+  /* (round 100) is this triangle of a hierarchy part of something that has since begun to move? */ S.deadTri = (H, ti) => !!(H && H.nDead && H.dead[meshIdx(H, ti)]);
   /* (which mesh a triangle came from: for the tests) */ S.meshOf = (H, f) => { f = Math.floor(H.geo.index.getX(f * 3) / 3); const e = H.ends; let lo = 0, hi = e.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (e[m] <= f) lo = m; else hi = m - 1; } return H.list[lo]; };
   S.last = []; const rec = (H, f, pt) => { if (S.rec) S.last.push([H === A ? "A" : "B", S.meshOf(H, f), pt.clone()]); };
   /* (round 83) all of it let go again (the 3D model page's "Collision" switch turned off): the hierarchies, the parts watched, the list of what was seen moving */
