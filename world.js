@@ -76,10 +76,16 @@ const app = document.getElementById("app");
 const LITE = /[?&]lite\b/.test(location.search) || matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600; window.__LITE = LITE;
 /* (6 Dec 2026) AN IPHONE OR IPAD, OPENED FROM THE HOME SCREEN (full screen, the page running under the clock): the window says it is shorter than the screen by the height of the status bar, and everything sized from it left a bar of the page's background across the bottom. There the page's height is the screen's */
 window.__APP = (() => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; } })();
+/* (6 Dec 2026, second go) MEASURED, NOT GUESSED: the window's height is compared with what the browser itself calls a whole screen's height (100vh, measured on an element). Where the window is the shorter
+   of the two by no more than a status bar and a bit (90 px), the page's height is that whole height: innerHeight answers with it (everything that sizes a picture asks innerHeight), <html> gets the
+   class rtApp and the difference as --rtgap, for what is pinned to the bottom of the screen (the game's buttons). Looked at again whenever the window changes */
 if (window.__APP && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1))) { try { const d0 = Object.getOwnPropertyDescriptor(window, "innerHeight"), g0 = d0 && d0.get ? d0.get.bind(window) : null;
-    if (g0) Object.defineProperty(window, "innerHeight", { configurable: true, get() { const h = g0(), s = h >= window.innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); return s > h && s - h <= 64 ? s : h; } }); } catch (e) { } }
+    if (g0) { let full = 0, gap = -1; const HE = document.documentElement, probe = document.createElement("div"); probe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:100vh;visibility:hidden;pointer-events:none;z-index:-1";
+      const look = () => { try { if (!probe.parentNode) (document.body || HE).appendChild(probe); const h = g0(), v = probe.offsetHeight, g = v > h && v - h <= 90 ? v - h : 0; full = g ? v : 0; if (g !== gap) { gap = g; HE.classList.toggle("rtApp", g > 0); HE.style.setProperty("--rtgap", g + "px"); } } catch (e) { } };
+      look(); Object.defineProperty(window, "innerHeight", { configurable: true, get() { const h = g0(); return full > h && full - h <= 90 ? full : h; } }); window.__rtLook = look;
+      setInterval(look, 700); for (const ev of ["resize", "orientationchange", "pageshow"]) addEventListener(ev, () => setTimeout(look, 60)); document.addEventListener("visibilitychange", () => setTimeout(look, 60)); } } catch (e) { } }
 /* (opened from the home screen, any device: the page behind the picture is dark, not white - whatever the picture does not cover for a moment, a turn of the phone, the edge under a notch, is not a white bar) */
-if (window.__APP) { try { const bg = window.GAME ? "#050a14" : "#0d1d36"; document.documentElement.style.background = bg; document.body.style.background = bg; } catch (e) { } }
+if (window.__APP) { try { const bg = window.GAME ? "#050a14" : "#0d1d36"; document.documentElement.style.background = bg; document.body.style.background = bg; const st = document.createElement("style"); st.textContent = "html.rtApp #app { bottom: auto !important; height: 100vh !important; }"; document.head.appendChild(st); } catch (e) { } }
 const AA_NOW = LITE ? false : (() => { try { const q = JSON.parse(localStorage.getItem("crr-gfx") || "null"); return !(q && q.aa === false); } catch (e) { return true; } })();
 const renderer = new THREE.WebGLRenderer({ antialias: AA_NOW, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2)); if (LITE) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
@@ -2184,7 +2190,11 @@ function buildConveyors(pose) {
     const half = (a, b) => { const q = xs.slice(a, b); return [...q.map(x => outer(x, 1)), ...q.reverse().map(x => outer(x, -1))]; };
     g.add(slab(half(0, 31), DECK - RT_, DECK, [roadMat, plyMat])); g.add(slab(half(31, 62), DECK - RT_, DECK, [roadMat, plyMat]));
     for (const sg of [1, -1]) g.add(curbPath(xs.map(x => new V3(x, DECK, sg * zE(x))), { rad: 0 }));                                      // one continuous rail down each side
-    g.add(curbPath([...arcPts(x0 + .17, 0, .2, 90, 270, DECK, 15), ...arcPts(x1 - .17, 0, .2, 270, 450, DECK, 15)], { rad: 0, closed: true }));   // island between the belts: exactly as long as the belts, with round noses
+    { const isl = curbPath([...arcPts(x0 + .17, 0, .2, 90, 270, DECK, 15), ...arcPts(x1 - .17, 0, .2, 270, 450, DECK, 15)], { rad: 0, closed: true });   // island between the belts: exactly as long as the belts, with round noses
+      /* (6 Dec 2026, on the user's word, THE GAME ONLY: "the cover between the two conveyor belts the same height, its collision flush with the belts'; right now it is a bump that makes you tilt over")
+         In the game the island's rail is never raised: it is painted flat on the cover between the belts, whatever the guard rails are set to, and nothing lifts a tyre there - the cover and the two belts
+         are one level surface. The 3D model keeps the rail as built */
+      if (window.GAME) isl.userData.gameFlush = true; g.add(isl); }
     for (const [a, b] of [[0, x0 - .1], [x1 + .1, L]]) for (let k = 0; k < 3; k++) { const d = at(box(.6, .012, .07, 0xffffff), a + (b - a) * (k + .5) / 3, DECK + .007, 0); d.castShadow = false; g.add(d); } }   // the centre line runs right up to the island and on from it
   for (const x of [1, 14]) keepZone(g, x, 0, .4, .4);   /* (the two printed posts under the road at the ends are part of the frame, below) */
   const lanes = [];
@@ -4350,7 +4360,7 @@ function say(t) { toast.textContent = t; toast.style.display = "block"; toastT =
 // guard rails: every curb's centre line, as short segments in a grid (fixed ones) or carried by the platform they are on (moving ones)
 const RAILG = new Map(), DRAILS = [], rkey = (i, j) => (i + 512) * 2048 + j + 512;
 { scene.updateMatrixWorld(true); const a = new V3(), b = new V3();
-  scene.traverse(o => { const R = o.userData.rails; if (!R) return; if (o.userData.dyn) { DRAILS.push({ obj: o, lines: R, w: [] }); return; }
+  scene.traverse(o => { const R = o.userData.rails; if (!R || o.userData.gameFlush) return;   /* (gameFlush: a rail the game paints flat and never lifts a tyre over - the island between the conveyor belts) */ if (o.userData.dyn) { DRAILS.push({ obj: o, lines: R, w: [] }); return; }
     for (const ln of R) for (let k = 0; k + 1 < ln.length; k++) { a.copy(ln[k]).applyMatrix4(o.matrixWorld); b.copy(ln[k + 1]).applyMatrix4(o.matrixWorld); const sg = [a.x, a.y, a.z, b.x, b.y, b.z, k === 0, k + 2 === ln.length];
       for (let i = Math.floor(Math.min(a.x, b.x) - .15); i <= Math.floor(Math.max(a.x, b.x) + .15); i++) for (let j = Math.floor(Math.min(a.z, b.z) - .15); j <= Math.floor(Math.max(a.z, b.z) + .15); j++) { const key = rkey(i, j); let l = RAILG.get(key); if (!l) RAILG.set(key, l = []); l.push(sg); } } }); }
 const AXZ = { start: null };
@@ -4449,13 +4459,18 @@ function physPrepare(dt) {   // once per tick: look up the ground under every wh
   _t1.copy(p); AX.g.worldToLocal(_t1); const inAx = _t1.x > 0 && _t1.x < AX.len && Math.abs(_t1.z) < 2.2 && Math.abs(p.y - DECK) < 2; drv.inAx = inAx;
 }
 
-const _svS = new THREE.Vector3(); drv.sv = new THREE.Vector3();
+const _svS = new THREE.Vector3(), _vfn = new THREE.Vector3(); drv.sv = new THREE.Vector3();
 function physStep(h, inp, tau) {   // one small time step (tau = time since the tick's ground look-up)
   setAxes(); const p = drv.p, q = drv.q; let ng = 0, onTrack = 0, low = false;
   _F.set(0, -(drv.gv || GRAV) * CP.m, 0); _Tq.set(0, 0, 0); _F.addScaledVector(drv.v, -(.004 * drv.v.length() + .01));         // gravity and (slight) air drag
   if (drv.flyS) { _F.copy(FLYV).sub(drv.v).multiplyScalar(CP.m * 7); _fq.setFromEuler(_fe.set(0, drv.fh, 0)).multiply(_fq2.copy(q).invert()); const sg = _fq.w < 0 ? -1 : 1, sn = Math.hypot(_fq.x, _fq.y, _fq.z), ang = 2 * Math.atan2(sn, _fq.w * sg) * sg;   // hovering: no weight, and turned level onto its heading
     if (sn > 1e-6) drv.w.lerp(_t1.set(_fq.x / sn * ang * 7, _fq.y / sn * ang * 7, _fq.z / sn * ang * 7), 1 - Math.exp(-h * 14)); else drv.w.multiplyScalar(Math.exp(-h * 14)); }
-  if (inp.boost) _F.addScaledVector(_ax, CP.m * (drv.ng ? 52 : 2.14 * (drv.gv || GRAV)) * clamp(((drv.ng ? 10.5 : 17) * (drv.spd || 1) - drv.v.dot(_ax) + (drv.ng ? drv.sv.dot(_ax) : 0)) / 3, 0, 1));   // off the ground it is a rocket: over 2 g, enough to climb with the nose up a little                      // boost: thrust along the nose, through the centre of mass; it fades out near top speed                                                                 // boost: thrust along the nose, through the centre of mass
+  /* (6 Dec 2026) THE BOOST'S PUSH. On its wheels: 52 along the nose, fading out towards 10.5. In real flight (the light gravity: after a jump, or well clear of the ground) it is a rocket of a little over 2 g of that
+     light gravity, fading out towards 12.5. Until today "off the ground" meant no tyre touching, even for one small step: skimming a pot hole, a crest or a ramp that falls away, the car still had its full
+     weight, and the rocket was 2.14 times THAT - nearly three times the push on the ground, with a top speed of 17. Every such instant was a kick forward: the sharp acceleration over the pot holes, and after
+     landing on a road going down. Now a car that is only just off its wheels is pushed exactly as on them, and the rocket comes in with the light gravity (fl: 0 on or just off the ground, 1 in flight) */
+  if (inp.boost) { const gvn = drv.gv || GRAV, fl = drv.ng ? 0 : clamp((GRAV - gvn) / (GRAV - G_AIR), 0, 1), push = 52 + (2.14 * G_AIR - 52) * fl, top = (10.5 + 2 * fl) * (drv.spd || 1);
+    _F.addScaledVector(_ax, CP.m * push * clamp((top - drv.v.dot(_ax) + (drv.ng ? drv.sv.dot(_ax) : 0)) / 3, 0, 1)); }   // off the ground it is a rocket: over 2 g, enough to climb with the nose up a little                      // boost: thrust along the nose, through the centre of mass; it fades out near top speed                                                                 // boost: thrust along the nose, through the centre of mass
   for (let i = 0; i < 4; i++) { wheelPts(i); let best = -1, pen = 0, n = UPV, g = null, onS = false;
     // the tyre touches wherever one of its six points is deepest in the ground: normally along its lowest line, but at a road edge or a kerb it is a point up its front or back, so the wheel rolls round the edge instead of dropping through it
     for (let k = 0; k < WS; k++) { const gk = GP[i * WS + k], w = WP[k], px = p.x + w.x, py = p.y + w.y, pz = p.z + w.z; let yg = -1e9, on = false, nk = UPV;
@@ -4574,16 +4589,16 @@ let railsAdd = null; const CURBS = [], STRIPS = []; { const mc = M(COL.curb), fl
       gb.strip(A, B, () => UPV);
       for (const [i, j, rnd] of [[0, 1, r0], [n - 1, n - 2, r1]]) { if (!rnd) continue; let tx = ln[i].x - ln[j].x, tz = ln[i].z - ln[j].z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const c = new V3(ln[i].x, ln[i].y + .006, ln[i].z), R1 = [], R2 = [];   // a half-round on each free end
         for (let k = 0; k <= 10; k++) { const a = Math.PI * k / 10, co = Math.cos(a) * CW / 2, si = Math.sin(a) * CW / 2; R1.push(new V3(c.x + tz * co + tx * si, c.y, c.z - tx * co + tz * si)); R2.push(c.clone()); } gb.strip(R1, R2, () => UPV); } });
-    const m = gb.mesh(flushMat); m.castShadow = false; m.visible = false; (o.isMesh ? o.parent : o).add(m); STRIPS.push(m); }; for (const o of todo) strip1(o);
+    const m = gb.mesh(flushMat); m.castShadow = false; m.visible = false; if (o.userData.gameFlush) m.userData.gameFlush = true; (o.isMesh ? o.parent : o).add(m); STRIPS.push(m); }; for (const o of todo) strip1(o);
   /* a road made again by the map editor: its rails join the lists and are shown the way the map shows every rail (raised, flush or not at all) */
-  railsAdd = g => { g.userData.dyn = true; g.traverse(o => { if (o.isMesh && (o.material === curbMat || o.material === mc)) CURBS.push(o); }); if (g.userData.rails) strip1(g); const live = o => { for (let q = o; q; q = q.parent) if (q === scene) return true; return false; }; for (const L of [CURBS, STRIPS]) for (let i = L.length - 1; i >= 0; i--) if (!live(L[i])) L.splice(i, 1); CURBS.forEach(o => o.visible = railMode === 0); STRIPS.forEach(o => o.visible = railMode === 1); };
+  railsAdd = g => { g.userData.dyn = true; g.traverse(o => { if (o.isMesh && (o.material === curbMat || o.material === mc)) CURBS.push(o); }); if (g.userData.rails) strip1(g); const live = o => { for (let q = o; q; q = q.parent) if (q === scene) return true; return false; }; for (const L of [CURBS, STRIPS]) for (let i = L.length - 1; i >= 0; i--) if (!live(L[i])) L.splice(i, 1); CURBS.forEach(o => o.visible = railMode === 0 && !o.userData.gameFlush); STRIPS.forEach(o => o.visible = railMode === 1 || (railMode === 0 && !!o.userData.gameFlush)); };
   // the round noses that close two rails into one (where lanes part and meet again) are painted flat too
   const noses = []; scene.traverse(o => { if (o.isMesh && (o.material === curbMat || o.material === mc) && o.geometry.type === "CylinderGeometry" && o.geometry.parameters.height < .5) noses.push(o); });
   for (const o of noses) { const d = new THREE.Mesh(new THREE.CircleGeometry(o.geometry.parameters.radiusTop, 28).rotateX(-HP), flushMat); d.position.set(o.position.x, o.position.y - o.geometry.parameters.height / 2 + .008, o.position.z); d.visible = false; o.parent.add(d); STRIPS.push(d); } }
 let railMode = 0; const railsBtn = document.getElementById("railsBtn");
 const setRails = m => { railMode = (m + 2) % 3; railsBtn.onclick(); };
 railsBtn.onclick = () => { railMode = (railMode + 1) % 3; railsOn = railMode === 0; railsBtn.classList.toggle("on", railMode < 2); railsBtn.textContent = ["Guard rails", "Guard rails: flush", "Guard rails: off"][railMode];
-  CURBS.forEach(o => o.visible = railMode === 0); STRIPS.forEach(o => o.visible = railMode === 1); say(["Guard rails raised", "Guard rails flush with the road (painted strips)", "All guard rails removed"][railMode]); };
+  CURBS.forEach(o => o.visible = railMode === 0 && !o.userData.gameFlush); STRIPS.forEach(o => o.visible = railMode === 1 || (railMode === 0 && !!o.userData.gameFlush)); say(["Guard rails raised", "Guard rails flush with the road (painted strips)", "All guard rails removed"][railMode]); };
 /* The printed track is flat (no kerb on any piece), so that is how the picture starts: the edge of the road as a painted strip. The button still raises the rails or takes them away. */
 railMode = 1; railsOn = false; setTimeout(() => { CURBS.forEach(o => o.visible = false); STRIPS.forEach(o => o.visible = true); railsBtn.classList.add("on"); railsBtn.textContent = "Guard rails: flush"; }, 0);
 const flipBtn = document.getElementById("flipBtn"), unlBtn = document.getElementById("unlBoost"), chaseBtn = document.getElementById("chaseBtn"); flipBtn.onclick = () => { flipCar(); flipBtn.blur(); };
@@ -4611,7 +4626,11 @@ function camSpec(P, h, o, dt) {
   /* (round 79) and it stays down there until the camera itself is out of the building: on the way out the camera is still inside behind the car, and the usual high view
      would put it in the roof. So it stays low while either the car is inside, or the camera (where it is, or where the usual view would put it) is under the roof */
   if (typeof ARENA !== "undefined" && (ARENA.inside(P) || (ARENA.under && ARENA.close(P) && (ARENA.under(camera.position) || (() => { const ce = Math.cos(o.el); return ARENA.under(_t3.set(o.t.x + o.dist * ce * Math.cos(o.az), o.t.y + o.dist * Math.sin(o.el), o.t.z + o.dist * ce * Math.sin(o.az))); })())))) { o.el = .14; o.dist = 3.9 + Math.min(1.2, sp * .1); o.t.set(P.x + fx * 1.4, P.y + .45, P.z + fz * 1.4); return; }
-  if (axZ && (CAM.axSide ?? !window.GAME)) { const hs = AX.entry.h, sx = Math.cos(hs), sz = -Math.sin(hs); o.az = Math.atan2(-Math.cos(hs), -Math.sin(hs)); o.el = .24; o.dist = 10.5; o.t.set(P.x + sx * 1.6, P.y + .6, P.z + sz * 1.6); return; }
+  if (axZ && (CAM.axSide ?? !window.GAME)) { const hs = AX.entry.h, sx = Math.cos(hs), sz = -Math.sin(hs); o.az = Math.atan2(-Math.cos(hs), -Math.sin(hs)); o.el = .24;
+    /* (6 Dec 2026, on the user's word: "the car is hanging off the right end of the screen, the camera is too far in front of the car") The view looked at a point 1.6 ahead of the car whatever the shape of
+       the screen: on a phone held upright the picture is only some 3.5 wide there, and the car sat at its edge. Now the car is the middle of the picture, with a lead of a tenth of the picture's width
+       (never more than 1.0) so a little more of what is coming is seen; and on a narrow screen the camera stands further back, so that at least 3.2 to either side of the middle is in the picture */
+    { const th = Math.tan((camera.fov || 40) * Math.PI / 360), asp = Math.max(.3, camera.aspect || 1); o.dist = Math.max(10.5, 3.2 / (th * asp)); const half = o.dist * th * asp, lead = Math.min(1, half * .2); o.t.set(P.x + sx * lead, P.y + .6, P.z + sz * lead); } return; }
   const ds = Math.hypot(P.x - SPc[0], P.z - SPc[1]); if (Math.abs(ds - SPR) > 2.6 || P.y > spTop + .6 || P.y < SPy0 - .6) { SV.over = false; SV.t = 0; return; }
   SV.t -= dt; if (SV.t <= 0) { SV.t = .15; SV.over = roadAbove(P.x, P.y, P.z); }   // looked up a few times a second, not every frame
   if (SV.over) { o.el = .12; o.dist = 4.7; o.t.set(P.x + fx * 1.5, P.y + .55, P.z + fz * 1.5); } }   // under another lap: ride just above and behind the car, looking down the road
@@ -4747,7 +4766,7 @@ function driveTick0(dt) {
   if (drv.hold) for (const k in keys) keys[k] = false;       // the game holds the car on the grid until the start signal
   if (drv.mode === "place") { placeTick(dt); boostFX.update(dt); return; }
   if (drv.fly && !drv.flyS) { flyTick(dt); return; }
-  const f = clamp((keys.w ? 1 : 0) - (keys.s ? 1 : 0) + (keys.gf || 0), -1, 1), tr0 = clamp((keys.a ? 1 : 0) - (keys.d ? 1 : 0) + (keys.gt || 0), -1, 1) * CFG.steer; let pit = clamp((keys.w ? 1 : 0) - (keys.s ? 1 : 0) + (keys.gp || 0), -1, 1);
+  const f = clamp((keys.w ? 1 : 0) - (keys.s ? 1 : 0) + (keys.gf || 0), -1, 1), tr0 = clamp((keys.a ? 1 : 0) - (keys.d ? 1 : 0) + (keys.gt || 0) + (keys.tt || 0), -1, 1) * CFG.steer;   /* (tt: a phone tilted left or right, the game's tilt steering, anywhere between -1 and 1) */ let pit = clamp((keys.w ? 1 : 0) - (keys.s ? 1 : 0) + (keys.gp || 0), -1, 1);
   /* ARCADE (the game, 2 Dec 2026): the steering eases in and out (a key is not a jolt), and in the air Brake + left or right rolls the car about its length, as in Rocket League */
   drv.st = CFG.arcade ? (drv.st || 0) + clamp(tr0 - (drv.st || 0), -(tr0 * (drv.st || 0) < 0 || !tr0 ? 11 : 7.5) * dt, (tr0 * (drv.st || 0) < 0 || !tr0 ? 11 : 7.5) * dt) : tr0; const tr = drv.st;
   const roll = CFG.arcade && !drv.ng && keys.s && !keys.w && tr0 ? tr0 / Math.max(.01, CFG.steer) : 0; if (roll) pit = 0;   /* (pit: nose down / up in the air. Keys and touch: gas and brake, as before. A controller: its left stick, forward and back - its triggers do not tip the car) */   /* (gf, gt: a game controller's triggers and stick, anywhere between -1 and 1) */
@@ -4759,6 +4778,9 @@ function driveTick0(dt) {
      own speed over the ground used to be fed back into its wheels (coasting, boosting), and every lap of that added the surface's speed again: a runaway. Now it is the speed over the surface */
   { let n = 0; _svS.set(0, 0, 0); if (drv.ng) for (let i = 0; i < 4; i++) if (drv.gr[i]) { const g = GP[i * WS]; if (g.ok) { _svS.x += g.vx || 0; _svS.y += g.vy || 0; _svS.z += g.vz || 0; n++; } } if (n) _svS.multiplyScalar(1 / n); drv.sv.copy(_svS); if (drv.svOff) drv.sv.set(0, 0, 0); }
   setAxes(); const vf = drv.v.dot(_ax) - drv.sv.dot(_ax), sk0 = drv.spd || 1;
+  /* (6 Dec 2026) vfw: the speed along the nose measured IN the surface the car stands on (in the air: level). vf is along the nose wherever it points: with the nose down, falling counts as going forward.
+     The wheels that "run free at road speed" under boost took vf, so a car coming down nose first landed with its wheels spinning faster than it was travelling, and they drove it on: speed out of nowhere on landing */
+  const vfw = (() => { const n = drv.ng ? drv.nG : UPV, an = _ax.dot(n); _vfn.copy(_ax).addScaledVector(n, -an); const l = _vfn.length(); return l < .25 ? 0 : (drv.v.dot(_vfn) - drv.sv.dot(_vfn)) / l; })(), vfr = Math.min(vf, vfw);
   /* the game's top speed: a little more than the robot's own on the track, and much more off it (on the table or the floor: no mechanism to keep safe there) */
   /* (off the track means a good moment on the table or the floor, not a wheel that slips at a joint: and the top speed changes smoothly, never with a jolt) */
   drv.offA = drv.ng > 0 && drv.onTrack === 0 ? (drv.offA || 0) + dt : drv.ng > 0 ? 0 : (drv.offA || 0); const offT = CFG.arcade && drv.offA > .4;
@@ -4768,12 +4790,14 @@ function driveTick0(dt) {
   if (CFG.arcade && drv.drift && !wasDrift && Math.abs(tr) > .2) drv.w.addScaledVector(_ay, Math.sign(tr) * 1.6);   /* (a drift starts with a flick of the tail) */
   drv.dGrip = drv.drift ? 0 : Math.min(1, (drv.dGrip ?? 1) + dt / .35);   /* (after a drift the grip comes back over a third of a second, no snap) */
   let tL = fd * CP.vmax * sk - trd * CP.vturn, tR = fd * CP.vmax * sk + trd * CP.vturn;   // (drv.spd: the developer menu's own-car speed)
-  if (drv.boosting && vf > 0) { tL = Math.max(tL, vf - trd * 1.2); tR = Math.max(tR, vf + trd * 1.2); }               // under boost the wheels run free at road speed (you can still steer)
+  /* (6 Dec 2026: ... and when the car is faster than the boost itself can make it (10.5: it has come down from a flight, or a road going down is carrying it) the wheels turn a little slower than the road,
+     so the car is eased back to the boost's speed (an eighth of a second's worth of the excess each moment) instead of running away) */
+  if (drv.boosting && vf > 0) { const bcap = 10.5 * sk0, fr = vfr > bcap ? vfr - (vfr - bcap) * Math.min(1, 8 * dt) : vfr; tL = Math.max(tL, fr - trd * 1.2); tR = Math.max(tR, fr + trd * 1.2); }               // under boost the wheels run free at road speed (you can still steer)
   /* faster than the motors drive (after a boost, down a slope) and not braking: the wheels roll at road speed, a touch slower so the car eases down, and the steering still works the whole time.
      (Until 1 Dec 2026 the wheels were pulled straight down to motor speed: the tyres skidded forwards and had no grip left for steering until the car had slowed) */
   /* (the game: only just after a boost; down a slope the motors hold the car to its speed, so a ramp never runs away with it) */
   const coast = !drv.boosting && vf > CP.vmax * sk * Math.max(0, fd) + .05 && !(keys.s && !keys.w && !drv.drift) && fd >= 0 && (!CFG.arcade || drv.time - (drv.boostT ?? -9) < 2.5);
-  if (coast) { const cv = CFG.arcade ? vf - (vf - CP.vmax * sk) * Math.min(1, 1.6 * dt) : vf * (1 - 1.1 * dt); tL = Math.max(tL, cv - trd * 1.6); tR = Math.max(tR, cv + trd * 1.6); }
+  if (coast) { const cv = CFG.arcade ? vfr - (vfr - CP.vmax * sk) * Math.min(1, 1.6 * dt) : vf * (1 - 1.1 * dt); tL = Math.max(tL, cv - trd * 1.6); tR = Math.max(tR, cv + trd * 1.6); }
   if (drv.pushT > 0) { drv.pushT -= dt; if (!f && !drv.boosting && drv.ng) { tL = vf - tr * CP.vturn * .4; tR = vf + tr * CP.vturn * .4; drv.uL = tL; drv.uR = tR; } }   /* being pushed by another car with no gas or brake on: the wheels turn with the road */
   /* the motors: the game pulls hard from a standstill and keeps pulling, less and less, up to the top speed (a long, satisfying run-up); braking is quicker still */
   const um = (drv.uL + drv.uR) / 2, up = CFG.arcade ? CFG.acc * (1 - .62 * clamp(Math.abs(um) / Math.max(.5, CP.vmax * sk), 0, 1)) + 2.5 : 16 * (CFG.accel || 1), dn = CFG.arcade ? 34 : up;
@@ -4797,7 +4821,7 @@ function driveTick0(dt) {
   const n = Math.max(1, Math.ceil(dt / .0021)), h = dt / n, inp = { boost: drv.boosting, pitch: pit, yaw: roll ? 0 : tr, roll }; let low = false;
   for (let i = 0; i < n; i++) low = physStep(h, inp, i * h) || low;
   if (drv.ceil !== null && drv.ceil !== undefined && drv.p.y + CP.y1 > drv.ceil - .005) { drv.p.y = drv.ceil - .005 - CP.y1; if (drv.v.y > 0) drv.v.y *= -.15; }
-  showCar(); car.mesh.spinLR(drv.uL * dt, drv.uR * dt);
+  showCar(); car.mesh.spinLR(drv.uL * dt, drv.uR * dt); if (drv.onTrack > 0) drv.otT = drv.time;   /* (when a tyre last stood on any part of the track: solid.js asks) */
   /* the game's race: the moment the car touches the table, or anything standing on it lower than the track it was on, it goes straight back (no waiting for it to settle).
      A building or a beam hit up at the track's height is only something to bounce off; it is the ground, or a thing below the road, that ends the run */
   if (CFG.instant && drv.auto && !drv.free && !drv.hold && (low || drv.sLow)) { resetCar(low ? "Off the track · back on the road" : "Crashed · back on the road"); return; }
@@ -10377,7 +10401,7 @@ const PERF = (() => {
   /* (round 81) A PHONE: each level is made for a phone's graphics. The screen's own sharpness is the costliest thing (a phone's screen has three times the pixels in
      each direction), then the street lights (every lamp is paid for by every pixel), the reflections (the scene drawn twice) and soft shadows. So on LITE: at most 1:1
      pixels (Ultra a little more), hard shadows, no reflections, a few lamps */
-  if (typeof LITE !== "undefined" && LITE) [[.6, 512, 0, 2], [.8, 1024, 2, 1], [1, 1024, 4, 1], [1.15, 2048, 6, 1]].forEach(([pr, sm, lp, ev], i) => Object.assign(LV[i], { pr, sm, lp, every: 2, soft: false, fx: false, aa: false }));
+  if (typeof LITE !== "undefined" && LITE) [[.6, 512, 0, 2], [.85, 1024, 2, 1], [1.15, 1024, 4, 1], [1.5, 2048, 6, 1]].forEach(([pr, sm, lp, ev], i) => Object.assign(LV[i], { pr, sm, lp, every: 2, soft: false, fx: false, aa: false }));
   /* (6 Dec 2026, on the user's word: "on a phone, even on high quality, it looks pixelated when zoomed out") THE 3D MODEL ON A PHONE IS AS SHARP AS ITS SCREEN ON ULTRA. The levels above
      were made for racing in the game (they stay as they are there): at most 1.15 drawn pixels for each 3 x 3 of the screen's own. Looking at the model, sharpness is the point: Medium
      is now 1 : 1, High 2 x, and Ultra the screen's own pixels (3 x on most phones) with a 4096 shadow map. On Auto a phone starts on High and steps down if it cannot keep up */
@@ -10386,7 +10410,7 @@ const PERF = (() => {
   let st = { mode: "auto", auto: -1, n: 0 }; try { const q = JSON.parse(localStorage.getItem("crr-gfx") || "null"); if (q && typeof q === "object") { if (q.mode === "auto" || (q.mode | 0) === q.mode && q.mode >= 0 && q.mode < 4) st.mode = q.mode; if ((q.auto | 0) === q.auto && q.auto >= 0 && q.auto < 4) st.auto = q.auto; st.n = (q.n | 0) + 1; } } catch (e) { }
   const save = () => { try { localStorage.setItem("crr-gfx", JSON.stringify({ mode: st.mode, auto: st.auto, n: st.n, aa: LV[S.level].aa })); } catch (e) { } };
   let prX = 1, every = 1, fN = 0, userFx = null;
-  const apply = (L, quiet) => { L = clamp(L | 0, 0, 3); S.level = L; const q = LV[L]; renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, q.pr) * prX));
+  const apply = (L, quiet) => { L = clamp(L | 0, 0, 3); S.level = L; const q = LV[L]; renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, q.pr * (L === 3 ? pxUp : 1)) * prX));
     if (sun.shadow.mapSize.x !== q.sm) { sun.shadow.mapSize.set(q.sm, q.sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const ty = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; if (renderer.shadowMap.type !== ty) { renderer.shadowMap.type = ty; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); }
     every = q.every; if (every === 1) renderer.shadowMap.autoUpdate = true; if (typeof LGRID !== "undefined" && LGRID.setOn) LGRID.setOn(L >= 2); if (typeof LPOOL !== "undefined" && LPOOL.setN) LPOOL.setN(q.lp);
@@ -10395,16 +10419,28 @@ const PERF = (() => {
   S.label = () => (st.mode === "auto" ? "Auto (" + LV[S.level].name + ")" : LV[S.level].name);
   S.names = LV.map(q => q.name); S.get = () => st.mode;
   /* the person's own choice: a level, or "auto" (which starts again from the top and finds its level afresh) */
-  S.set = m => { st.mode = m === "auto" ? "auto" : clamp(m | 0, 0, 3); prX = 1; capped = false; tried = 0; if (st.mode === "auto") { st.auto = LITEM ? 2 : Math.max(guess, 2); apply(st.auto); } else apply(st.mode); };
+  S.set = m => { st.mode = m === "auto" ? "auto" : clamp(m | 0, 0, 3); prX = 1; pxUp = 1; fastT = 0; upFails = 0; noUpUntil = 0; capped = false; tried = 0; if (st.mode === "auto") { st.auto = LITEM ? 2 : Math.max(guess, 2); apply(st.auto); } else apply(st.mode); };
   S.userFx = v => { userFx = v; };   /* (the game's own switch for the reflections and glow, when the player has set it, is left alone) */
   const paint = () => { const b = $("gfxBtn"); if (b) b.textContent = "Quality: " + S.label(); };
   // auto: the frame time, smoothed; too slow for a few seconds -> one level down (at the bottom: fewer pixels still). If two steps down change nothing, the display
   // itself is holding the rate (a phone saving power draws 30 frames a second whatever it is given): back to where it was, and no more stepping.
   let ema = 16, slow = 0, settle = performance.now() + 5000, lastT = performance.now(), floor = 4, capped = false, tried = 0, ema0 = 0, L0 = 3;
+  /* (6 Dec 2026, on the user's word: "always keep it as high quality as possible, and dynamic") AUTO CLIMBS BACK. It used to go down only (and try one level higher on every fourth visit). Now, while the
+     picture has run smoothly for a while (20 s the first time), it tries the next level up - and, at the top level of a phone's game, a finer picture still. If that proves too much within 15 s it steps
+     straight back, and waits longer before the next try (1 min, then 2, 4, up to 8). So the picture settles on the finest the device keeps smooth, and follows it if that changes (a phone warming up) */
+  let fastT = 0, upAt = -1e9, upFrom = -1, upPx = 0, upFails = 0, noUpUntil = 0, pxUp = 1; const UPMAX = typeof LITE !== "undefined" && LITE && !window.GAME ? 2 : 3, PXTOP = typeof LITE !== "undefined" && LITE && window.GAME ? 1.4 : 1;   /* (a phone's game: Ultra is 1.5 drawn pixels to the screen's one; Auto may go on to 2.1 where the phone keeps up) */ S.autoStat = () => ({ level: S.level, prX, pxUp, fastT: Math.round(fastT), upFails, ema: +ema.toFixed(1), capped });
   const auto = now => { const ft = now - lastT; lastT = now; if (st.mode !== "auto" || capped || document.hidden) return; if (ft > 400 || now < settle || (S.built && now - S.built < 300)) return; ema += (ft - ema) * .08; slow = ema > 21.5 ? slow + ft : Math.max(0, slow - 2 * ft);
-    if (slow < 2500) return; slow = 0; if (!tried) { ema0 = ema; L0 = S.level; }
+    /* smooth: count it; long enough and allowed: one step finer (first the pixels given up at the bottom level, then a level, then - a phone's game on its top level - more pixels) */
+    fastT = ema < 18.8 && slow === 0 ? fastT + ft : 0;
+    if (fastT > (upFails ? 12000 : 20000) && now > noUpUntil) { fastT = 0; tried = 0; if (prX < 1) { upAt = now; upFrom = S.level; upPx = prX; prX = prX < .75 ? .8 : 1; apply(S.level, true); return; }
+      if (S.level < UPMAX) { upAt = now; upFrom = S.level; upPx = 0; st.auto = S.level + 1; apply(st.auto, true); return; }
+      if (pxUp < PXTOP) { upAt = now; upFrom = S.level; upPx = -pxUp; pxUp = Math.min(PXTOP, pxUp + .2); apply(S.level, true); return; } }
+    if (slow < 2500) return; slow = 0;
+    /* too slow, and a step up was made within the last 15 s: that step was too much. Back to where it was, and a longer wait before the next try */
+    if (now - upAt < 15000 && upFrom >= 0) { upAt = -1e9; upFails++; noUpUntil = now + Math.min(480000, 60000 * Math.pow(2, upFails - 1)); if (upPx > 0) prX = upPx; else if (upPx < 0) pxUp = -upPx; else st.auto = upFrom; apply(upPx ? S.level : upFrom, true); return; }
+    if (!tried) { ema0 = ema; L0 = S.level; }
     if (tried >= 2 && ema > ema0 * .9) { capped = true; prX = 1; st.auto = L0; apply(L0); return; }   /* nothing gained: it is not the picture that is slow */
-    tried++; if (S.level > 0) { const L = Math.max(0, S.level - (ema > 42 ? 2 : 1)); st.auto = L; apply(L); say("Picture quality: " + LV[L].name + " (to keep it smooth)"); } else if (prX > .7) { prX = prX > .9 ? .8 : .66; apply(0); } else capped = true; };
+    tried++; if (S.level === 3 && pxUp > 1) { pxUp = 1; apply(3); } else if (S.level > 0) { const L = Math.max(0, S.level - (ema > 42 ? 2 : 1)); st.auto = L; apply(L); say("Picture quality: " + LV[L].name + " (to keep it smooth)"); } else if (prX > .7) { prX = prX > .9 ? .8 : .66; apply(0); } else capped = true; };
   /* where to start, the first time on a machine: by the graphics chip's name. Software drawing: Low. The built-in graphics of older laptops: Medium. Newer built-in graphics: High. Everything else (phones included): Ultra. */
   const guess = (() => { try { const gl = renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"), n = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ""; S.gpu = n; return /swiftshader|llvmpipe|software|basic render/i.test(n) ? 0 : /intel/i.test(n) ? (/arc|iris\(r\) xe|iris xe/i.test(n) ? 2 : 1) : /radeon (r[2-7]|hd)|geforce (gt|[2-9]\d\dm|mx1)|mali-[t4]|adreno \(tm\) [2-5]\d\d|powervr/i.test(n) ? 2 : 3; } catch (e) { return 3; } })();
 
@@ -11719,10 +11755,13 @@ const SOLID = (() => {
       // which side: the triangle's own normal tells inside from outside (a sphere that has got right inside a wall is pushed back the way the wall faces)
       const P = best.H.geo.attributes.position, I = best.H.geo.index, f = best.faceIndex * 3; _a.fromBufferAttribute(P, I.getX(f)); _b.fromBufferAttribute(P, I.getX(f + 1)); _c.fromBufferAttribute(P, I.getX(f + 2));   /* (the hierarchy reorders the index, not the points) */ _tri.set(_a, _b, _c); _tri.getNormal(_nn);
       const d = _w.subVectors(_q, best.point); let dl = d.length(); if (dl > 1e-5) { d.multiplyScalar(1 / dl); if (d.dot(_nn) < -.2 && dl < RS * .9) { /* (behind a face it can see: inside the thing) */ d.copy(_nn).negate(); } } else d.copy(_nn);
-      if (S.rec) rec(best.H, best.faceIndex, best.point); c.on = true; c.p.copy(best.point); c.n.copy(d); c.low = best.point.y < (drv.touch ? drv.touch.y : drv.p.y) - .45; S.hits++; } };
+      if (S.rec) rec(best.H, best.faceIndex, best.point); c.on = true; c.p.copy(best.point); c.n.copy(d); { /* "low": what was hit lies well below the road the car was last safely on - in a race that ends the run at once ("Crashed"). (6 Dec 2026) But a car that is standing or has just stood on part of the track that has
+           itself gone down (a moving platform on its way down, a gondola, a bridge leaf) is not below the road: there the measure is where the car's own wheels are, whichever is lower. Before, touching the
+           platform it was riding, or the next one, anywhere more than 70 mm under the road it came from, ended the run - the wrong resets on the up-and-down platforms */
+        let ref = drv.touch ? drv.touch.y : drv.p.y; if (drv.onTrack > 0 || drv.time - (drv.otT ?? -9) < .6) ref = Math.min(ref, drv.p.y - .3); c.low = best.point.y < ref - .45; c.py = best.point.y; } S.hits++; } };
   /* every small step: each sphere that is into a surface is pushed out of it, at the point of the sphere nearest to it */
   S.step = h => { const p = drv.p; for (let j = 0; j < SPH.length; j++) { const c = C[j]; if (!c.on) continue; _q.copy(SPH[j]).applyQuaternion(drv.q).add(p); const d = _w.subVectors(_q, c.p).dot(c.n), pen = RS - d; if (pen <= 0) continue;
-      _r.copy(c.n).multiplyScalar(-RS).add(_q).sub(p); const j0 = contact(_r, c.n, Math.min(pen, .25), null, .25, .5, h); if (j0 > 0) { drv.sHit = Math.max(drv.sHit || 0, j0); if (c.low) drv.sLow = true; } } };
+      _r.copy(c.n).multiplyScalar(-RS).add(_q).sub(p); const j0 = contact(_r, c.n, Math.min(pen, .25), null, .25, .5, h); if (j0 > 0) { drv.sHit = Math.max(drv.sHit || 0, j0); if (c.low) { drv.sLow = true; drv.sLowY = c.py; } } } };
   S.dbg = () => ({ A, B, BS, EX, C, surfaceAt });
   /* (which mesh a triangle came from: for the tests) */ S.meshOf = (H, f) => { f = Math.floor(H.geo.index.getX(f * 3) / 3); const e = H.ends; let lo = 0, hi = e.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (e[m] <= f) lo = m; else hi = m - 1; } return H.list[lo]; };
   S.last = []; const rec = (H, f, pt) => { if (S.rec) S.last.push([H === A ? "A" : "B", S.meshOf(H, f), pt.clone()]); };
