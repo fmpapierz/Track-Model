@@ -60,7 +60,10 @@ const rightOf = h => [Math.sin(h), Math.cos(h)];       // right-hand side (x,z)
 const DECK = 3.0;      // road surface height above the table top
 const HASH0 = window.START_HASH || location.hash;   /* (what followed # in the link the page was opened with: the views tidy the address bar later) */
 const RW = 3.4, RWN = 2.6;        // road width: 510 mm, room for two cars side by side. RWN: the 390 mm the Ferris wheel keeps (its gondola carries one car)
-const CW = 0.04, CH = 0.08;  // curb width / height: 6 x 12 mm, as on the printed track pieces
+/* (round 102, the user: "make the guard rails a little higher so it is harder to get knocked off the side ... no new mechanics, just increase their size") IN THE GAME the raised guard rails are CHG high
+   instead of 12 mm: everything that draws a raised rail and the bump a tyre feels on it take their height from CH, so both grow together. The model of the real track keeps its 12 mm */
+const CHG = 0.16;   /* (round 102: the game's guard rails stand 24 mm, twice the model's 12 mm - as tall as the car's ground clearance) */
+const CW = 0.04, CH = window.GAME ? CHG : 0.08;  // curb width / height: 6 x 12 mm, as on the printed track pieces
 const RT_ = 0.04;      // road deck thickness: 6 mm, as on the printed track pieces
 const COL = { road: 0x30333a, curb: 0xd8432f, ply: 0xd8b47c, plyD: 0xa9804e, alu: 0xc6ccd3, steel: 0x8d969f,
   dark: 0x1f1f22, brass: 0xc9a227, grass: 0x5b9a4a, pcbB: 0x1f5fa8, pcbG: 0x2e7d32, pcbR: 0xc62828, term: 0x2e8b57,
@@ -4474,7 +4477,7 @@ function physPrepare(dt) {   // once per tick: look up the ground under every wh
   // on four wheels on plain level ground, well away from any edge, the body cannot touch anything below it: its points are only looked up when it might
   drv.calm = allOk && drv.ng === 4 && _ay.y > .97 && ymax - ymin < .05 && Math.abs(g0.y + g3.y - g1.y - g2.y) < .04;
   if (!drv.calm) for (let j = 0; j < BODY.length; j++) { _r.copy(BODY[j]).applyQuaternion(drv.q); probeGround(GB[j], p.x + _r.x, p.y + _r.y - .1, p.z + _r.z, dt); if (GB[j].ok && GB[j].y > p.y + .02) GB[j].ok = false; }
-  for (const d of DRAILS) { d.obj.updateWorldMatrix(true, false); let k = 0; for (const ln of d.lines) { _t1.copy(ln[0]).applyMatrix4(d.obj.matrixWorld); _t2.copy(ln[1]).applyMatrix4(d.obj.matrixWorld); (d.w[k++] ||= []).splice(0, 8, _t1.x, _t1.y, _t1.z, _t2.x, _t2.y, _t2.z, true, true); } }
+  for (const d of DRAILS) { d.obj.updateWorldMatrix(true, false); let k = 0; for (const ln of d.lines) { _t1.copy(ln[0]).applyMatrix4(d.obj.matrixWorld); _t2.copy(ln[1]).applyMatrix4(d.obj.matrixWorld); const w = (d.w[k++] ||= []); if (w.length) { const pv = (w.pv ||= [0, 0, 0, 0, 0, 0]); for (let m = 0; m < 6; m++) pv[m] = w[m]; } w.splice(0, 8, _t1.x, _t1.y, _t1.z, _t2.x, _t2.y, _t2.z, true, true); } }
   PN.length = 0; { const l = PILG.get(rkey(Math.floor(p.x / 2), Math.floor(p.z / 2))); if (l) for (const P of l) if (p.y + .7 > P.y0 && p.y - .45 < P.y1 && Math.hypot(P.x - p.x, P.z - p.z) < Math.hypot(P.hx, P.hz) + 1.2 && (!P.obj || shownChain(P.obj)) && !(P.city && SOLIDH && SOLIDH.on)) PN.push(P); }   /* (the town's own boxes give way to the real shapes once those are ready: solid.js) */
   if (SOLIDH && SOLIDH.on) { const _s = window.__prof ? performance.now() : 0; SOLIDH.prep(p); if (_s) PRF("t.solid", _s); }
   for (const b of BLOCKERS) { b.obj.updateWorldMatrix(true, false); b._inv = (b._inv || new THREE.Matrix4()).copy(b.obj.matrixWorld).invert(); b._yaw = yawOf(b.obj); }
@@ -4500,12 +4503,12 @@ function physStep(h, inp, tau) {   // one small time step (tau = time since the 
      landing on a road going down. Now a car that is only just off its wheels is pushed exactly as on them, and the rocket comes in with the light gravity (fl: 0 on or just off the ground, 1 in flight) */
   if (inp.boost) { const gvn = drv.gv || GRAV, fl = drv.ng ? 0 : clamp((GRAV - gvn) / (GRAV - G_AIR), 0, 1), push = 52 + (2.14 * G_AIR - 52) * fl, top = (10.5 + 2 * fl) * (drv.spd || 1);
     _F.addScaledVector(_ax, CP.m * push * clamp((top - drv.v.dot(_ax) + (drv.ng ? drv.sv.dot(_ax) : 0)) / 3, 0, 1)); }   // off the ground it is a rocket: over 2 g, enough to climb with the nose up a little                      // boost: thrust along the nose, through the centre of mass; it fades out near top speed                                                                 // boost: thrust along the nose, through the centre of mass
-  for (let i = 0; i < 4; i++) { wheelPts(i); let best = -1, pen = 0, n = UPV, g = null, onS = false;
+  for (let i = 0; i < 4; i++) { wheelPts(i); if (railsOn && CHP > CLIMB) railWall(h); let best = -1, pen = 0, n = UPV, g = null, onS = false;
     // the tyre touches wherever one of its six points is deepest in the ground: normally along its lowest line, but at a road edge or a kerb it is a point up its front or back, so the wheel rolls round the edge instead of dropping through it
     for (let k = 0; k < WS; k++) { const gk = GP[i * WS + k], w = WP[k], px = p.x + w.x, py = p.y + w.y, pz = p.z + w.z; let yg = -1e9, on = false, nk = UPV;
       if (gk.ok) { yg = gk.y + (gk.fit ? drv.gx : gk.gx) * (px - gk.x) + (gk.fit ? drv.gz : gk.gz) * (pz - gk.z); nk = gk.fit ? drv.nG : gk.n; on = true; }
       const yt = lowPlane(px, pz, py); if (yt > yg) { yg = yt; nk = UPV; on = false; }
-      if (on && k < 2 && railsOn) { const rl = railLift(px, yg, pz, 1); if (rl > yg) yg = rl; }                       // a guard rail under the tyre: it rides up and over
+      if (on && k < 2 && railsOn) { const rl = railLift(px, yg, pz, 1); if (rl > yg && (CHP <= CLIMB || rl - py <= CLIMB)) yg = rl; }   // a guard rail under the tyre: it rides up and over (a 12 mm rail always; the game's taller rail only when the tyre is already nearly on top of it - from the road it meets its side, see railWall)
       const pk = (yg - py) * nk.y;
       if (k < 2 && (gk.wall || (on && gk.step && pk > .1))) { if (!k) { drv.dbg.wall++; _n.set(-w.x, 0, -w.z); if (_n.lengthSq() > 1e-6) { _n.normalize(); contact(w, _n, .01, null, 0, .3, h); } } continue; }   // a step too tall to climb stops the wheel like a wall
       if (k >= 2 && pk > .12) continue; if (pk > pen) { pen = pk; best = k; n = nk; g = gk; onS = on; } }
@@ -4573,12 +4576,30 @@ function physStep(h, inp, tau) {   // one small time step (tau = time since the 
 }
 // guard rails are low bumps that a tyre rolls up and over. This is how high the rail lifts a tyre whose lowest point is at (x, z): the full rail height on top of it,
 // and a rounded shoulder on either side (wide where the tyre meets the rail head-on, narrow where it comes at it sideways), so the rail never cuts into the wheel.
-let railsOn = true;
+let railsOn = true, CHP = CH, RSH = 1;   /* (CHP: the height of the bump, RSH: how much wider its shoulder is than the 12 mm rail's - both can be set from a test) */
 function railLift(x, y, z, wide) { let best = 0; const fx = _ax.x, fz = _ax.z, fl = Math.hypot(fx, fz) || 1, sx = _az.x * CP.wt, sz = _az.z * CP.wt;
-  const one = sg => { const dx = sg[3] - sg[0], dz = sg[5] - sg[2], L2 = dx * dx + dz * dz; if (L2 < 1e-9 || Math.abs((sg[1] + sg[4]) / 2 - y) > .35) return; const L = Math.sqrt(L2), reach = .05 + .12 * Math.abs(dx * fz - dz * fx) / (L * fl), R = (reach * reach + CH * CH) / (2 * CH);
+  const one = sg => { const dx = sg[3] - sg[0], dz = sg[5] - sg[2], L2 = dx * dx + dz * dz; if (L2 < 1e-9 || Math.abs((sg[1] + sg[4]) / 2 - y) > .35) return; const L = Math.sqrt(L2), CH = CHP, reach = (.05 + .12 * Math.abs(dx * fz - dz * fx) / (L * fl)) * RSH, R = (reach * reach + CH * CH) / (2 * CH);
     for (let k = -wide; k <= wide; k++) { const qx = x + sx * k, qz = z + sz * k, t = clamp(((qx - sg[0]) * dx + (qz - sg[2]) * dz) / L2, 0, 1), e = Math.hypot(qx - sg[0] - dx * t, qz - sg[2] - dz * t) - CW / 2; if (e >= reach) continue;
       const lift = sg[1] + (sg[4] - sg[1]) * t + (e <= 0 ? CH : CH - (R - Math.sqrt(R * R - e * e))); if (lift > best) best = lift; } };
   const l = RAILG.get(rkey(Math.floor(x), Math.floor(z))); if (l) for (let m = 0; m < l.length; m++) one(l[m]); for (const d of DRAILS) for (const sg of d.w) one(sg); return best; }   // returns the height of the top of the bump (0 if there is none)
+
+// (6 Dec 2026, round 102) THE GAME'S TALLER GUARD RAILS. A tyre rolls over a 12 mm rail; it cannot roll over one that stands most of the way up to its axle - the side of the tyre
+// meets the side of the rail, as it would on the real thing. So a rail taller than CLIMB is, for a tyre that is on the road beside it, the same kind of contact as a step too tall to climb
+// (the wall contact above): it stops the tyre going sideways through the rail, and the car slides along it. A tyre that comes down on a rail from above (a jump, a boost off a crest)
+// is within CLIMB of its top and rides over it as before. Six points per tyre: both faces, at the axle and at the two ends of the tyre's width at the height of the rail.
+const CLIMB = .1, RAILMU = .08, _rwR = new V3(), _rwN = new V3(), _rwV = new V3(), _rwB = { e: 0, sg: null, t: 0, ex: 0, ez: 0, d: 0, ry: 0, dyn: false };
+function railWall(h) { const p = drv.p, yb = p.y + Math.min(WP[0].y, WP[1].y), up = Math.min(CHP, CP.wr), c = Math.sqrt(Math.max(0, CP.wr * CP.wr - (CP.wr - up) * (CP.wr - up))), B = _rwB;
+  for (let s = -1; s <= 1; s++) for (let sd = -1; sd <= 1; sd += 2) { const ox = _wc.x + _wf.x * s * c + _az.x * sd * CP.wt, oz = _wc.z + _wf.z * s * c + _az.z * sd * CP.wt, qx = p.x + ox, qz = p.z + oz; B.sg = null; B.e = .2;
+    // the nearest rail to this point of the tyre. Only the stretch of a rail the point is level with counts (and its two free ends): the next piece along would push the tyre back along the rail, like a ratchet
+    const one = (sg, dyn) => { const dx = sg[3] - sg[0], dz = sg[5] - sg[2], L2 = dx * dx + dz * dz; if (L2 < 1e-9) return; const L = Math.sqrt(L2), tol = .02 / L; let t = ((qx - sg[0]) * dx + (qz - sg[2]) * dz) / L2;
+      if ((t < -tol && !sg[6]) || (t > 1 + tol && !sg[7])) return; t = clamp(t, 0, 1); const ry = sg[1] + (sg[4] - sg[1]) * t; if (yb > ry + CHP - CLIMB || yb < ry - .3) return;
+      const ex = qx - sg[0] - dx * t, ez = qz - sg[2] - dz * t, d = Math.hypot(ex, ez), e = d - CW / 2; if (e >= B.e) return; B.e = e; B.sg = sg; B.t = t; B.ex = ex; B.ez = ez; B.d = d; B.ry = ry; B.dyn = dyn; };
+    const l = RAILG.get(rkey(Math.floor(qx), Math.floor(qz))); if (l) for (let m = 0; m < l.length; m++) one(l[m], false); for (const dr of DRAILS) for (const sg of dr.w) one(sg, true); if (!B.sg) continue;
+    const sg = B.sg, t = B.t, dx = sg[3] - sg[0], dz = sg[5] - sg[2]; let ex = B.ex, ez = B.ez, d = B.d;
+    if (d < 1e-5) { const L = Math.hypot(dx, dz), sgn = ((p.x - sg[0]) * -dz + (p.z - sg[2]) * dx) >= 0 ? 1 : -1; ex = -dz / L * sgn; ez = dx / L * sgn; d = 1; }
+    _rwN.set(ex / d, 0, ez / d); _rwR.set(ox, (Math.max(yb, B.ry) + B.ry + CHP) / 2 - p.y, oz); let vo = null;
+    if (B.dyn && sg.pv) { const pv = sg.pv; _rwV.set((sg[0] + dx * t - pv[0] - (pv[3] - pv[0]) * t) / h, (B.ry - pv[1] - (pv[4] - pv[1]) * t) / h, (sg[2] + dz * t - pv[2] - (pv[5] - pv[2]) * t) / h); if (_rwV.lengthSq() < 64) vo = _rwV; }
+    velAt(_rwR, _vc); if (vo) _vc.sub(vo); if (B.e < Math.max(0, -_vc.dot(_rwN) * h)) { if (contact(_rwR, _rwN, Math.max(0, -B.e), vo, 0, RAILMU, h) > 0) drv.dbg.rail = (drv.dbg.rail || 0) + 1; } } }
 
 function showCar() { const m = car.mesh; if (m.parent !== scene) scene.add(m); _t1.set(0, -CP.com, 0).applyQuaternion(drv.q); m.position.copy(drv.p).add(_t1); m.quaternion.copy(drv.q); car.lastH = yawOf(m); car.fwd = 0; }
 function setBody(x, y, z, h, vf = 0, q = null) { drv.tick += 2; drv.zt = drv.ztP = 1e9; drv.zyP = 1e9;   // (physics was not running just now, so each platform's 'where it was a tick ago' is out of date: this makes them all start afresh)
@@ -5148,7 +5169,7 @@ if (LITE) { const seen = new Map(), TK = ["map", "emissiveMap", "normalMap", "ro
     setTimeout(slice, 30); };
   setTimeout(slice, 2500); }
 AXZ.start = (() => { const p = wpose(AX, .5, 0); return { x: p.x, y: DECK, z: p.z, h: AX.entry.h }; })(); AXZ.home = { x: -13, y: DECK, z: -44, h: 0 };
-window.__dbg = { simTick: dt => tick(dt), FRZ, PH, LBL, labelsDraw, scene, camera, connect, autoMids, TBL, SM, D2P, brg, labelR, boostFX, CFG, G_AIR, get GP() { return GP; }, get CITY() { return CITY; }, FIN, zoneStart, CP, trackH, bumpCar, setGrid, gridSpot, GRID, camSync, setWires, setPower, set speed(v) { speed = v; document.getElementById("speed").value = v; }, get speed() { return speed; }, dimTags, show, applyShow, PILLARS, FRAME, CVIEWS, setRails, makeCar, setFollow, say, renderer, CARS, addCar, removeCar, STRIPS, CURBS, SV, chaseCam, CAM, BODY, PILLARS, flipCar, WIRES, DECOR, haloPin, haloHover, GP, setBody, resetCar, RAILG, DRAILS, get place() { return place; }, P: { CVx: CV.exit, RBe: RB.entry, RBx: RB.exit, WLx: WL.exit, FEe: FE.entry, FEx: FE.exit, B1e: B1 ? B1.entry : null, B2x: B2.exit, TIx: TI.exit, ti: tiEntry }, drv, setDrive, keys, surfaceAt, SURF, occ, stations, roads, INFOS, BEARINGS, setFollow, jump: k => { select(k); camera.position.copy(focusC); controls.target.copy(focusT); focusT = focusC = null; }, stations, car, course, scene, camera, controls, THREE, LW, tour, tourStart, tourGo,
+window.__dbg = { RAILG, DRAILS, rkey, set railH(v) { CHP = v; }, get railH() { return CHP; }, set railSh(v) { RSH = v; }, get railSh() { return RSH; }, simTick: dt => tick(dt), FRZ, PH, LBL, labelsDraw, scene, camera, connect, autoMids, TBL, SM, D2P, brg, labelR, boostFX, CFG, G_AIR, get GP() { return GP; }, get CITY() { return CITY; }, FIN, zoneStart, CP, trackH, bumpCar, setGrid, gridSpot, GRID, camSync, setWires, setPower, set speed(v) { speed = v; document.getElementById("speed").value = v; }, get speed() { return speed; }, dimTags, show, applyShow, PILLARS, FRAME, CVIEWS, setRails, makeCar, setFollow, say, renderer, CARS, addCar, removeCar, STRIPS, CURBS, SV, chaseCam, CAM, BODY, PILLARS, flipCar, WIRES, DECOR, haloPin, haloHover, GP, setBody, resetCar, RAILG, DRAILS, get place() { return place; }, P: { CVx: CV.exit, RBe: RB.entry, RBx: RB.exit, WLx: WL.exit, FEe: FE.entry, FEx: FE.exit, B1e: B1 ? B1.entry : null, B2x: B2.exit, TIx: TI.exit, ti: tiEntry }, drv, setDrive, keys, surfaceAt, SURF, occ, stations, roads, INFOS, BEARINGS, setFollow, jump: k => { select(k); camera.position.copy(focusC); controls.target.copy(focusT); focusT = focusC = null; }, stations, car, course, scene, camera, controls, THREE, LW, tour, tourStart, tourGo,
   tick: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, get simT() { return simT; }, adv(T) { while (simT < T) tick(1 / 60); } };
 
 // =====================================================================
@@ -7530,7 +7551,7 @@ window.__dbg.FX = FX; window.__dbg.surfaceAt = surfaceAt;
 // NOTHING EVER STARTS OR STOPS SUDDENLY (2 Dec 2026): every start ramps up, every stop ramps down, a track that ends fades across into the next, and switching
 // the music off or on fades too.
 //
-// The main menu: nine tracks from freesound.org, in random order (see CREDITS below). The race: eight songs by Louis Adrien. The opening film before a race:
+// The main menu: nine tracks from freesound.org, shuffled (every one plays once before any plays twice), always beginning with one of the dramatic ones (see CREDITS below). The race: eight songs by Louis Adrien. The opening film before a race:
 // one of three LiteSaturation trailer openings, cut to their first 15 seconds (the epic part) with a fade at each end, picked at random and never the same twice in
 // a row. Each list remembers the track it began with last time, so a new visit never begins on the same one.
 // After the race: the SuperTux credits tune by Wansti, and "Halloween" (a hidden scene) from SuperTux too. No jingle at the finish line.
@@ -7542,6 +7563,8 @@ const RACE_TRACKS = [];
 /* each song's name, shown for a moment, very faintly, in a corner when it begins */
 const TITLES = { menu1: ["Upbeat Japanese Gaming Music", "Tomentum"], menu2: ["Sport News Music", "humanoide9000"], menu3: ["Fountain of Life", "SunixMuz"], menu4: ["Rockstar Trailer", "LiteSaturation"],
   menu5: ["Sport Rock Trailer", "LiteSaturation"], menu6: ["Sport Rock Trailer (Loop)", "AudioCoffee"], menu7: ["Cyberpunk Trailer", "Bertsz"], menu8: ["Trailer Hybrid", "LiteSaturation"], menu9: ["Trailer Film", "LiteSaturation"] };
+/* the songs the main menu may begin with (round 102, the user's list): Trailer Film, Upbeat Japanese Gaming Music, Cyberpunk Trailer, Trailer Hybrid, Fountain of Life - never the sports rock ones */
+const MENU_FIRST = ["menu9", "menu1", "menu7", "menu8", "menu3"];
 const INTRO_TRACKS = ["intro1", "intro2", "intro3"], INTRO_SEC = 15;   // (each opening is exactly 15 s long: the film before a race lasts exactly as long)
 const MUSIC_CREDITS = [
   ["Main menu", [
@@ -7578,7 +7601,7 @@ const SND = (() => {
   for (let i = 0; i < 4; i++) { const a = new Audio(); a.preload = "auto"; a.g = 1; a.lv = 0; a.k = null; a.onerror = () => { if (a.k) { a.dead = true; deadK.add(a.k); } }; POOL.push(a); }
   const el = k => { if (!SRC[k]) return null; let a = els[k]; if (a) return a;
     a = POOL.filter(q => !q.want).sort((x, y) => (x.paused ? 0 : 1) - (y.paused ? 0 : 1) || x.lv - y.lv)[0] || POOL.slice().sort((x, y) => x.lv - y.lv)[0];
-    if (a.k) delete els[a.k]; clearInterval(a.rt); a.rt = null; try { a.pause(); } catch (e) { } a.want = false; a.k = k; a.dead = deadK.has(k); a.g = 1; a.xf = false; a.abs = false; a.paused0 = false; a.onended = null; a.loop = false; a.upTo = null; a.lv = 0; if (a.node) a.node.gain.value = 0; else a.volume = 0;
+    if (a.k) delete els[a.k]; clearInterval(a.rt); a.rt = null; try { a.pause(); } catch (e) { } a.want = false; a.k = k; a.dead = deadK.has(k); a.g = 1; a.xf = false; a.abs = false; a.paused0 = false; a.onended = null; a.loop = false; a.upTo = null; a.sync = false; clearTimeout(a.wt); a.lv = 0; if (a.node) a.node.gain.value = 0; else a.volume = 0;
     a.preload = k === "creepy" ? "none" : "auto"; a.src = SRC[k]; els[k] = a; return a; };
   /* inside a tap: every player that has not yet been started from a tap is started for an instant, silent, and stopped again (unless a tune wants it meanwhile) */
   const bless = () => { for (const a of POOL) { if (a.blessed) continue; if (!a.paused) { a.blessed = true; continue; } if (!a.getAttribute("src")) { if (!SIL) continue; a.src = SIL; } a.muted = true; let p = null; try { p = a.play(); } catch (e) { a.muted = false; continue; }
@@ -7589,8 +7612,15 @@ const SND = (() => {
   const ramp = (a, to, ms, done) => { const from = a.lv, t0 = performance.now(); clearInterval(a.rt); if (ms <= 0) { level(a, to); if (done) done(); return; }
     a.rt = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / ms), e = u * u * (3 - 2 * u); level(a, from + (to - from) * e); if (u >= 1) { clearInterval(a.rt); a.rt = null; if (done) done(); } }, 30); };
   /* starting: always from silence, and the ramp up begins only once the track is really playing (a track that has to load first does not jump in loud) */
-  const go = (a, to, ms) => { wire(a); level(a, 0); clearInterval(a.rt); const up = () => { if (a.want) ramp(a, to, ms); }; a.upTo = [to, ms]; a.muted = false; const p = a.play(); if (p && p.then) p.then(() => { a.blessed = true; up(); }, () => { if (a.want && a.paused) pend.add(a); }); else up(); };
-  const fadeOut = (a, ms) => { a.want = false; pend.delete(a); ramp(a, 0, ms ?? FOUT, () => { if (!a.want) a.pause(); }); };
+  /* (6 Dec 2026, round 102) "ANY TIME MUSIC IS FADING IN, IT SHOULD BE FROM THE BEGINNING OF THE SONG" - and the fade has to be heard. A phone's sound engine can still be waking up when a tune's
+     player says it is playing: the ramp then ran its course in silence and the tune arrived at full volume, part of the way in. Now the ramp waits until the sound engine is really running, and a tune that
+     had to wait is put back to its beginning at that moment (except the opening film's, which keeps time with the film) */
+  let goN = 0;
+  const go = (a, to, ms) => { wire(a); level(a, 0); clearInterval(a.rt); clearTimeout(a.wt); const id = a.goId = ++goN; let waited = 0;
+    const up = () => { if (!a.want || a.goId !== id) return; if (a.node && ac && ac.state !== "running" && ac.state !== "closed" && waited < 120) { waited++; a.wt = setTimeout(up, 50); return; }
+      if (waited && !a.sync) { try { a.currentTime = 0; } catch (e) {} } ramp(a, to, ms); };
+    a.upTo = [to, ms]; a.muted = false; const p = a.play(); if (p && p.then) p.then(() => { a.blessed = true; up(); }, () => { if (a.want && a.paused) pend.add(a); }); else up(); };
+  const fadeOut = (a, ms) => { a.want = false; pend.delete(a); clearTimeout(a.wt); ramp(a, 0, ms ?? FOUT, () => { if (!a.want) a.pause(); }); };
   /* a browser only lets sound start from a tap or a key: whatever was asked for before that starts (fading in) with the first one */
   /* (round 83) a phone counts only the END of a tap as the tap that lets sound start (touchend, pointerup, click), not the touch going down: the first touch's
      try failed, and its failure came back too late to be tried again at the touch's end - so the menu music waited for the music button. Now every one of these
@@ -7598,24 +7628,36 @@ const SND = (() => {
   const unlock = () => { if (ac && ac.state !== "running" && ac.state !== "closed") { ac.resume().catch(() => {});   /* (a phone's sound may be 'suspended' or 'interrupted': either way it is woken, and a
       moment of silence played through it from inside the tap, which is what wakes an iPhone's) */ try { const b = ac.createBuffer(1, 1, 22050), z = ac.createBufferSource(); z.buffer = b; z.connect(ac.destination); z.start(0); } catch (e) { } }
     try { bless(); } catch (e) { } const L = new Set(pend); pend.clear(); const c = S.cur && els[S.cur]; if (c && c.want && !c.dead) L.add(c);
-    for (const a of L) if (a.want && a.paused && !a.dead) { const u = a.upTo || [S.vol * a.g, FIN]; go(a, u[0], u[1]); } };
+    for (const a of L) if (a.want && a.paused && !a.dead) { const u = a.upTo || [S.vol * a.g, FIN]; if (!a.sync) { try { a.currentTime = 0; } catch (e) {} } go(a, u[0], u[1]); } };
   for (const ev of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(ev, unlock, true);
   /* (6 Dec 2026) the tune is also tried again whenever the page comes back to the front or gets the focus: a browser that already trusts the page (it has been played on before, or sound was allowed for it) starts it then with no tap at all */
   for (const ev of ["focus", "pageshow"]) addEventListener(ev, () => { try { unlock(); } catch (e) {} }); document.addEventListener("visibilitychange", () => { if (!document.hidden) try { unlock(); } catch (e) {} });
   S.has = k => !!SRC[k] && !deadK.has(k); S.pool = () => POOL.map(a => [a.k, !!a.blessed, a.paused, !!a.want, +a.lv.toFixed(2)]);
-  S.lvl = k => { const a = els[k]; return a ? [+a.lv.toFixed(3), a.paused, !!a.want] : null; };   /* (for the tests: a tune's level, whether it is paused, whether it is wanted) */
+  S.time = k => { const a = els[k]; return a ? +a.currentTime.toFixed(2) : null; }; S.lvl = k => { const a = els[k]; return a ? [+a.lv.toFixed(3), a.paused, !!a.want] : null; };   /* (for the tests: a tune's level, whether it is paused, whether it is wanted) */
   /* (round 83) a tune that will be wanted soon is fetched ahead (the post-race tune, during the race), so that it can fade in the moment it is asked for */
   S.preload = k => { if (!S.has(k)) return; if (!els[k] && !POOL.some(q => !q.want && q.paused)) return;   /* (only into a player that is free) */ const a = el(k); if (a && a.paused && a.readyState < 3) { a.preload = "auto"; try { if (a.networkState === 0 || a.networkState === 3) a.load(); } catch (e) { } } };
   /* one tune: asking for the one already playing changes nothing, asking for another fades across, asking for none fades out */
   S.music = (k, o = {}) => { k = k && S.has(k) ? k : null; if (k === S.cur && (!k || (els[k] && els[k].want))) return; const old = S.cur && els[S.cur]; if (old) fadeOut(old, o.fade ?? FOUT);
     if (!o.inList) { S.listKeys = null; S.listName = null; } S.cur = k; if (!k || !S.on) return; const a = el(k); a.want = true; a.loop = !!o.loop || (!S.listKeys && !o.once); a.onended = () => { if (S.cur === k && S.listKeys) S.next(); else if (o.once && S.cur === k) { a.want = false; S.cur = null; } }; a.xf = false;
-    a.g = o.gain ?? 1; if (o.restart !== false) { try { a.currentTime = 0; } catch (e) {} } go(a, S.vol * a.g, o.fadeIn ?? FIN); if (o.inList && S.onTrack) try { S.onTrack(k, TITLES[k]); } catch (e) {} };
-  /* a playlist: one track after another, each picked at random, never the one that has just played (and the first never the one the last visit began with) */
+    a.g = o.gain ?? 1; a.sync = !!o.once; if (o.restart !== false) { try { a.currentTime = 0; } catch (e) {} } go(a, S.vol * a.g, o.fadeIn ?? FIN); if (o.inList && S.onTrack) try { S.onTrack(k, TITLES[k]); } catch (e) {} };
+  /* (6 Dec 2026, round 102) A PLAYLIST IS A SHUFFLED PACK, NOT A DICE: every song plays once before any plays twice - whether the next one comes by itself or from the skip button, in the menu
+     or in a race (the two play the same nine songs, so they share one pack). When the pack is empty it is shuffled afresh, and the new pack never begins with the song that has just played.
+     o.first: the songs a list may BEGIN with (the main menu: the dramatic ones, never the sports rock): one of those still in the pack if there is one, otherwise any of them but the last played */
   const pick = (keys, avoid) => { const c = keys.filter(k => k !== avoid); return c[Math.floor(Math.random() * c.length)] || keys[0]; };
+  const BAGS = {}, shuffle = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L; };
+  const bagOf = keys => { const id = keys.slice().sort().join(); let b = BAGS[id]; if (!b) { b = BAGS[id] = { left: [], last: null }; try { const sv = JSON.parse(localStorage.getItem("crr-bag") || "{}")[id]; if (sv && Array.isArray(sv.left)) { b.left = sv.left.filter(k => keys.includes(k)); b.last = sv.last || null; b.hist = Array.isArray(sv.hist) ? sv.hist.filter(k => keys.includes(k)) : []; } } catch (e) {} } return b; };
+  const bagSave = () => { try { localStorage.setItem("crr-bag", JSON.stringify(BAGS)); } catch (e) {} };
+  const draw = (keys, first) => { const b = bagOf(keys); b.left = b.left.filter(k => keys.includes(k)); let k = null;
+    /* (a fresh pack: shuffled so that no song comes round again too soon - the one that closed the last pack is not the second of the next: at least GAP others play in between, where there are enough songs) */
+    if (!b.left.length) { const n = keys.length, GAP = Math.min(4, Math.floor((n - 1) / 2)), h = b.hist || [], okAt = (k, i) => { const j = h.length - h.lastIndexOf(k); return h.lastIndexOf(k) < 0 || j - 1 + i >= GAP; }; let sh = shuffle(keys);
+      for (let t = 0; t < 400 && !sh.every(okAt); t++) sh = shuffle(keys); b.left = sh; if (b.left.length > 1 && b.left[0] === b.last) b.left.push(b.left.shift()); }
+    if (first && first.length) { const inBag = b.left.filter(q => first.includes(q) && q !== b.last); k = inBag.length ? inBag[Math.floor(Math.random() * inBag.length)] : pick(first, first.length > 1 ? b.last : null); }
+    else k = b.left[0];
+    b.left = b.left.filter(q => q !== k); b.last = k; b.hist = (b.hist || []).filter(q => q !== k); b.hist.push(k); if (b.hist.length > keys.length) b.hist.shift(); bagSave(); return k; };
+  S.bag = keys => bagOf(keys || S.listKeys || MENU_TRACKS).left.slice();   /* (for the tests) */
   S.list = (keys, o = {}) => { keys = keys.filter(k => S.has(k)); if (!keys.length) { S.music(null, o); return; } const name = o.name || keys.join(); if (S.listName === name && S.cur && els[S.cur] && els[S.cur].want) return;
-    S.listKeys = keys; S.listName = name; S.listO = o; const LK = "crr-first-" + name.slice(0, 24); let avoid = (S.lastOf || (S.lastOf = {}))[name]; if (!avoid) try { avoid = localStorage.getItem(LK); } catch (e) {}
-    const k = pick(keys, avoid); if (!S.lastOf[name]) try { localStorage.setItem(LK, k); } catch (e) {} S.lastOf[name] = k; S.music(k, Object.assign({}, o, { inList: true })); };
-  S.next = (fadeMs) => { const keys = S.listKeys; if (!keys) return; const name = S.listName, k = pick(keys, S.lastOf[name]); S.lastOf[name] = k; S.music(k, Object.assign({}, S.listO || {}, { inList: true, fade: fadeMs ?? XF * 1000, fadeIn: fadeMs ?? XF * 1000 })); };
+    S.listKeys = keys; S.listName = name; S.listO = o; const k = draw(keys, o.first ? o.first.filter(q => keys.includes(q)) : null); (S.lastOf || (S.lastOf = {}))[name] = k; S.music(k, Object.assign({}, o, { inList: true })); };
+  S.next = (fadeMs) => { const keys = S.listKeys; if (!keys) return; const name = S.listName, k = draw(keys, null); (S.lastOf || (S.lastOf = {}))[name] = k; S.music(k, Object.assign({}, S.listO || {}, { inList: true, fade: fadeMs ?? XF * 1000, fadeIn: fadeMs ?? XF * 1000 })); };
   S.skip = () => { if (S.listKeys && S.on) S.next(1500); };
   S.playing = () => { const a = S.cur && els[S.cur]; return !!(a && a.want && !a.paused && !a.dead); };   /* (the skip button in a race: a quick cross-fade, still no jump) */
   /* a track of a playlist fades across into the next a little before it ends, so a song's own abrupt ending is never heard */
@@ -7630,8 +7672,8 @@ const SND = (() => {
   /* music off: everything fades away; on again: what should be playing fades back in. The volume slider moves the level smoothly too */
   S.set = (on, vol) => { if (vol !== undefined) S.vol = Math.max(0, Math.min(1, vol)); const was = S.on; S.on = !!on;
     for (const k in els) { const a = els[k]; if (a.abs && a.want) continue; if (!S.on) { if (a.want) { const keep = k === S.cur; fadeOut(a, 700); if (keep) a.paused0 = true; } } else if (a.want) ramp(a, S.vol * a.g, 150); }
-    if (S.on && !was && S.cur) { const k = S.cur, a = el(k); a.want = true; go(a, S.vol * a.g, FIN); } };
-  S.finish = () => false; S.MENU = MENU_TRACKS; S.RACE = RACE_TRACKS.length ? RACE_TRACKS : MENU_TRACKS; S.TITLES = TITLES; S.INTRO = INTRO_TRACKS;
+    if (S.on && !was && S.cur) { const k = S.cur, a = el(k); a.want = true; if (!a.sync) { try { a.currentTime = 0; } catch (e) {} } go(a, S.vol * a.g, FIN); } };
+  S.finish = () => false; S.MENU = MENU_TRACKS; S.RACE = RACE_TRACKS.length ? RACE_TRACKS : MENU_TRACKS; S.TITLES = TITLES; S.INTRO = INTRO_TRACKS; S.MENU_FIRST = MENU_FIRST;
   /* (so the first track is ready the moment it is wanted: one name or a list; only the first of a list is fetched ahead - there are four players, not one for each tune) */ { const one = S.preload; S.preload = keys => { const L = [].concat(keys || []); if (L.length) one(L[0]); }; }
   return S; })();
 if (window.__dbg) window.__dbg.SND = SND;
@@ -10310,7 +10352,7 @@ const PERF = (() => {
   const iDrop = G => { for (const r of G.recs) if (r) iLeave(r); PG.remove(G.mesh); G.mesh.dispose(); IG.delete(G.key); };
   const iMake = (key, recs) => { const o0 = recs[0].o, M = Array.isArray(o0.material) ? o0.material.map(standIn) : standIn(o0.material), mesh = new THREE.InstancedMesh(o0.geometry, M, recs.length); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.raycast = () => { }; mesh.castShadow = o0.castShadow; mesh.receiveShadow = o0.receiveShadow; mesh.renderOrder = o0.renderOrder; mesh.layers.mask = recs[0].home;
     mesh.userData.tilePlate = mesh.userData.mkPlate = mesh.userData.noPillar = mesh.userData.noCut = mesh.userData.noBatch = true; mesh.name = "baked"; const G = { key, mesh, recs, n: recs.length, dirty: true, slot: new Float32Array(recs.length * 16) }, A = G.slot;   /* (slot: every piece's place, in its own slot; the mesh is given only the ones to be drawn, packed together: see pack()) */
-    const gb = o0.geometry.boundingSphere || (o0.geometry.computeBoundingSphere(), o0.geometry.boundingSphere); recs.forEach((r, i) => { const o = r.o, e0 = o.matrixWorld.elements; r.im = G; r.ii = i; r.ilv = true; r.lh = false; r.ir = gb.radius * Math.sqrt(Math.max(e0[0] * e0[0] + e0[1] * e0[1] + e0[2] * e0[2], e0[4] * e0[4] + e0[5] * e0[5] + e0[6] * e0[6], e0[8] * e0[8] + e0[9] * e0[9] + e0[10] * e0[10])); r.snap.set(o.matrixWorld.elements); A.set(o.matrixWorld.elements, i * 16); r.geo = o.geometry; r.ver = o.geometry.attributes.position.version + (o.geometry.attributes.color ? o.geometry.attributes.color.version * 4096 : 0); r.mat = o.material; r.tr = false; r.ics = o.castShadow; if (r.ics) o.castShadow = false; o.layers.mask = HID; }); PG.add(mesh); IG.set(key, G); S.stats.inst = (S.stats.inst || 0) + 1; return G; };
+    const gb = o0.geometry.boundingSphere || (o0.geometry.computeBoundingSphere(), o0.geometry.boundingSphere); recs.forEach((r, i) => { const o = r.o, e0 = o.matrixWorld.elements; r.im = G; r.ii = i; r.ilv = true; r.lh = false; r.icx = gb.center.x; r.icy = gb.center.y; r.icz = gb.center.z; r.ir = gb.radius * Math.sqrt(Math.max(e0[0] * e0[0] + e0[1] * e0[1] + e0[2] * e0[2], e0[4] * e0[4] + e0[5] * e0[5] + e0[6] * e0[6], e0[8] * e0[8] + e0[9] * e0[9] + e0[10] * e0[10])); r.snap.set(o.matrixWorld.elements); A.set(o.matrixWorld.elements, i * 16); r.geo = o.geometry; r.ver = o.geometry.attributes.position.version + (o.geometry.attributes.color ? o.geometry.attributes.color.version * 4096 : 0); r.mat = o.material; r.tr = false; r.ics = o.castShadow; if (r.ics) o.castShadow = false; o.layers.mask = HID; }); PG.add(mesh); IG.set(key, G); S.stats.inst = (S.stats.inst || 0) + 1; return G; };
   /* once a second: the moving pieces that are still drawn one by one are sorted by kind; a kind with two or more of them is given its instanced mesh (one that has it already is made again with the new ones).
      (round 83) The sorting is spread over frames - a few hundred things at a time, a few thousandths of a second - and the new meshes made while this frame's share lasts
      (the rest at the next pass): a pass in one go was twenty to forty thousandths of a second on a phone, once a second while the page settled */
@@ -10422,8 +10464,12 @@ const PERF = (() => {
     if (camera.parent) _cp.setFromMatrixPosition(camera.matrixWorld); else _cp.copy(camera.position); const cx = _cp.x, cy = _cp.y, cz = _cp.z;
     for (const p of PG.children) { const L = p.userData.lod; if (!L) continue; _cp.set(cx, cy, cz); const d = Math.max(.01, L.box.distanceToPoint(_cp)), px = L.rm * K / d, lim = (L.sh ? 3 : 1.5) * LK;
       let v = !L.c || (p.visible ? px >= lim * .8 : px >= lim); if (v && L.sh && !shadowSeen(L.box)) { v = false; shOff++; } if (v !== p.visible) p.visible = v; if (v) shown++; else hid++; }
-    for (const G of IG.values()) { const A = G.slot; for (const r of G.recs) { if (!r) continue; const e = r.snap, dx = e[12] - cx, dy = e[13] - cy, dz = e[14] - cz, d = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz) - r.ir), px = r.ir * K / d;
-        let h = r.lh ? px < 1.5 * LK : px < 1.2 * LK; if (!h) { const L = (e[13] + r.ir - FLOORY) / down; _ss.center.set(e[12] + _sd.x * L / 2, e[13] + _sd.y * L / 2, e[14] + _sd.z * L / 2); _ss.radius = r.ir + L / 2; if (!_fr.intersectsSphere(_ss)) h = true; }
+    for (const G of IG.values()) { const A = G.slot; for (const r of G.recs) { if (!r) continue; const e = r.snap, lx = r.icx || 0, ly = r.icy || 0, lz = r.icz || 0, wx = e[0] * lx + e[4] * ly + e[8] * lz + e[12], wy = e[1] * lx + e[5] * ly + e[9] * lz + e[13], wz = e[2] * lx + e[6] * ly + e[10] * lz + e[14], dx = wx - cx, dy = wy - cy, dz = wz - cz, d = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz) - r.ir), px = r.ir * K / d;
+        /* (round 102: "the blue covers beside the conveyor belts disappear as you get close", and the undersides of the lifting platforms flickered. The ball a piece was judged by - is it in the view, how
+           large is it on the screen - stood at the piece's ORIGIN, with the radius of its shape. A shape that does not lie round its own origin (a cover drawn from one end, a strut hung from its pivot) was
+           judged by a ball beside it: seen from far the two are in the view together; from close the ball left the view first and the piece was taken out while still on the screen. The ball now stands at
+           the middle of the shape) */
+        let h = r.lh ? px < 1.5 * LK : px < 1.2 * LK; if (!h) { const L = (wy + r.ir - FLOORY) / down; _ss.center.set(wx + _sd.x * L / 2, wy + _sd.y * L / 2, wz + _sd.z * L / 2); _ss.radius = r.ir + L / 2; if (!_fr.intersectsSphere(_ss)) h = true; }
         if (h !== r.lh) { r.lh = h; A.set(r.ilv && !h ? e : ZERO16, r.ii * 16); G.dirty = true; } if (h) ih++; } }
     let sh2 = 0; for (const s of SI.values()) { if (!s.P.visible) continue; const C = s.cen, Rr = s.rad, V = s.vis, cs = s.P.castShadow; let ch = s.dirty;
       for (let i = 0; i < s.n; i++) { const x = C[i * 3], y = C[i * 3 + 1], z = C[i * 3 + 2], r = Rr[i], dx = x - cx, dy = y - cy, dz = z - cz, d = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz) - r), px = r * K / d;
