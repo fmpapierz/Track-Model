@@ -8,6 +8,6 @@ files (STEP, STL, 3MF) of every printed part.
 **Works without internet.** The first visit stores the model on the device (about 16 MB). The other maps, the printable track pieces and the download zips are stored
 when they are first used, or all at once from the *Offline* button in the menu (139 MB and 722 MB). On a phone, *Share → Add to Home Screen* makes it an app.
 
-This repository is the built site, written by a script (`mksite.py`); the files here are not edited by hand. Build 20261206-01829ddd.
+This repository is the built site, written by a script (`mksite.py`); the files here are not edited by hand. Build 20261207-debdf902.
 
 three.js (MIT licence) is in `vendor/three`.
