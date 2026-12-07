@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Track Model">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<style>html, body { background: #0d1d36; }</style>
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>html, body { background: #0d1d36; } @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))) !important; } }</style>
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/build/three.module.js",
