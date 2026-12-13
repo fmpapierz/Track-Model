@@ -1,4 +1,4 @@
 // the 3D model as its own website (not the Claude artifact, not the game)
 window.GAME = false;
 window.SITE = true;
-window.__SITE_BUILD = "20261212-155de528";
+window.__SITE_BUILD = "20261212-b6fbacea";
