@@ -2208,9 +2208,13 @@ function buildTurntable(C) {
   tag(g, "48T gear on the spindle", cx - .5, yG + .3, .5); tag(g, "12T motor pinion", cx + .55, yG + .35, -.3); tag(g, "12V gearmotor", cx + .8, yTop - .5, .4); tag(g, "motor plate on 4 rods", cx + 1.3, yTop + .2, -.6); tag(g, "spindle (8 mm shaft)", cx - .4, 1.5, .3); tag(g, "flange coupling", cx + .4, yPl - .15, .3);
   tag(g, "lazy-susan bearing", cx - 1.7, yLz + .1, -1.7); tag(g, "fixed guard ring", cx + 2.6, DECK + .5, -2.6);
   const pwm = pwmController(); at(pwm, cx + 4.3, 0, -2.6); pwm.rotation.y = HP; g.add(pwm);
-  tag(g, "PWM speed controller", cx + 4.3, .7, -2.6);
+  const ttTag = tag(g, "PWM speed controller", cx + 4.3, .7, -2.6);
   conn(s, [pwm, pwm.terms.outP], [mot, mot.terms[0]], WC.pos, .03, 0);
   conn(s, [pwm, pwm.terms.outN], [mot, mot.terms[1]], WC.neg, .03, .1);
+  /* (round 110, the wiring audit) THE MAIN MAP: the schematic board and its routed wires are gone; the speed controller is drawn as the real board it is, beside the platform, with the four wires at their real
+     size (topReal). The old board keeps its place, unseen, for its keep-clear patch. The other maps keep the schematic wiring for now */
+  if (D2) { g.updateMatrixWorld(true); s.conns.length = 0; rwGhost(pwm); const L = (o, p) => { const q = g.worldToLocal(o.localToWorld(p.clone())); return [q.x / MM, q.y / MM, q.z / MM]; }, tb = [L(mot, mot.terms[0]), L(mot, mot.terms[1])].sort((a, b) => a[2] - b[2]);
+    s.real = Object.assign(topReal(g, { motor: tb }), { ver: [s.ver], others: [] }); ttTag.position.set(s.real.at.pwm[0] * MM, .7, s.real.at.pwm[1] * MM); }
   s.feed = [pwm, pwm.terms.inP, pwm.terms.inN];
   const Tc = 2 * RT / VM, w = HP / Tc;          // about 5.5 turns per minute
   addRect(g, .95, RW / 2, DECK, .95, 0); addRect(g, RW / 2, (ST + .3) / 2, DECK, cx, RT - .3 + (ST + .3) / 2); addDisc(tab, RT, DECK, { carry: true });
@@ -12957,6 +12961,26 @@ function wallReal(g, H) {
 }
 /* where the pop-up wall's two branch wires end before they climb onto the buck converter's pads (wallReal's BK): they are begun in the wiring pass, before the kit is made */
 function wallFeed() { return [[712.8, 1.1, 450.6], [729.2, 1.1, 450.6]]; }
+
+/* THE SPINNING TOP (round 110), on the main map. The speed controller stands on the table beside the platform, clear of its rim, its terminal block toward the bus (which runs past under the platform):
+   the two branch wires come straight from the bus into POWER + and POWER -. The gearmotor hangs, shaft up, under its plate, right above the edge of the pedestal that carries the spindle's bottom bearing:
+   its two leads run from MOTOR + and MOTOR - along the table under the platform to that pedestal, up its face, over its top edge, and from there straight up (111 mm, free) to the motor's two solder
+   blades, which point down. H: { motor: [the blade by the + mark, the other] } (mm, the mechanism's frame) */
+function topReal(g, H) {
+  const K = rwKit(g), { O, W, F, yT, lead, shrink, clip, clipF } = K, T18 = yT(18), C = [1350, -110], [A, B] = H.motor;
+  const T = K.pwm(C, 2, "here: it sets the speed of the spinning top's gearmotor", "POWER + ← the white branch wire from the bus, POWER − ← the black one; MOTOR + and MOTOR − → the gearmotor's two leads", "it stands on the table beside the platform, clear of its rim, so that its knob can be seen and turned; its terminal block looks toward the bus");
+  const bare = "its bare end, twisted tight, goes 6 mm into the terminal from the side, under the screw";
+  { const p = lead(T.pP, 18, 9), n = lead(T.pN, 18, 9);
+    F([p[2], p[1], p[0]], 18, WC.pos, "+12 V branch", "wire nut on the white bus wire → speed controller, terminal POWER +", [bare]); F([n[2], n[1], n[0]], 18, WC.neg, "GND branch", "wire nut on the black bus wire → speed controller, terminal POWER −", [bare]); }
+  /* the pedestal: 140 x 85 mm, 125 tall, its face toward the controller at x = 805; the blades are 3 mm inside that face, 111 mm above the pedestal's top */
+  const XF = 805 + 1.05 + .1, YT = 125 + 1.05 + .1, more = ["soldered along the blade on the motor's end cap, heat-shrink tube over blade and joint", "from the pedestal's top edge it stands free, straight up to the motor: keep it taut", "the motor runs either way; to turn the platform the other way, swap the two leads at the controller"];
+  for (const [Tm, d, xl, tab, col, nm, what] of [[T.mP, 15, 830, A, WC.pos, "Motor + lead", "speed controller, terminal MOTOR + → the gearmotor's solder blade by the + mark"], [T.mN, 9, 836, B, WC.neg, "Motor − lead", "speed controller, terminal MOTOR − → the gearmotor's other solder blade"]]) { const p = lead(Tm, 18, d);
+    W([p[0], p[1], ...O(p[2], "x", xl, "z", tab[2], "x", XF, "y", YT, "x", tab[0] + 1.35, "y", tab[1] + 3.3)], 18, col, nm, what, [bare].concat(more));
+    shrink([tab[0] + .6, tab[1] + 3, tab[2]], "y", 7, 2.5, null, "the lead is soldered along the motor's blade; slide the tube on the wire first, solder, then shrink it over blade and joint");
+    clipF([805, 95, tab[2]], [1, 0, 0], [0, 1, 0], 2.3, "the pedestal's face"); clipF([805, 30, tab[2]], [1, 0, 0], [0, 1, 0], 2.3, "the pedestal's face"); }
+  for (const x of [1250, 1050, 900]) clip(x, 0, C[1] - 27.5 - 12, "x", 8.3); clip(833, 0, -80, "z", 8.3);
+  return K.done("the spinning top", { at: { pwm: C } });
+}
 
 function ferrisReal(g, par, H) {
   const P = (x, y, z) => new V3(x * MM, y * MM, z * MM), G = new THREE.Group(); par.add(G); FEEDT.push(G);
