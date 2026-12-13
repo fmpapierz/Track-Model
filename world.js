@@ -790,7 +790,7 @@ const CAT = {
   SCS12UU: ["SCS12UU linear bearing block", "Bearing", ["bore (inner Ø) 12 mm", "LM12UU inside: outer Ø 21 mm, length 30 mm", "block 42 × 36 × 28 mm, 4 × M5"], 6],
   F688: ["F688ZZ flanged ball bearing", "Bearing", ["inner Ø 8 mm", "outer Ø 16 mm, flange Ø 18 mm", "width 5 mm", "lets the sleeve turn freely on the shaft"], .8],
   ROD: ["M4 rod-end bearing (heim joint)", "Bearing", ["bore 4 mm", "M4 thread", "swivels about ±13°"], 3],
-  PWM: ["PWM DC motor speed controller", "Controller", ["6–28 V in, up to 10 A", "the knob sets the motor speed", "about 60 × 35 mm"], 7],
+  PWM: ["PWM DC motor speed controller", "Controller", ["12–40 V in, up to 10 A", "the knob sets the motor speed", "the board is 60 × 55 mm and 27 mm tall without its knob; four screw terminals in a row: POWER +, POWER −, MOTOR +, MOTOR −"], 7],
   RELAYT: ["Forward/reverse cycle-timer relay module", "Controller", ["12 V", "swaps the motor's polarity on a timer (set to 6 s)"], 13],
   RELAYL: ["Reversing controller: Arduino Nano + 2-relay module, 2 limit-switch inputs", "Controller", ["12 V in (the Nano takes it on VIN and feeds the relay module 5 V)", "the two relays swap the motor's polarity; the Nano's program runs the motor until a switch closes, waits 3.5 s, then reverses", "inputs L1 and L2 are the Nano's pins D2 and D3 with their pull-ups on, COM is its GND; the two relays are switched by D4 and D5", "its program is sliding_bridge.ino: the button “Arduino code” saves it (the first lines list every wire)", "no ready-made board sold on Amazon does the wait at each end, so this is a Nano with a 2-channel 5 V relay module; drawn as one board"], 12],
   BUCK: ["LM2596 buck converter", "Power module", ["12 V in, set to 6 V out", "up to 3 A"], 2],
@@ -1064,7 +1064,7 @@ function snapEnds(C, S, E) { // make the grid path start exactly at S and end ex
 }
 // a wire with a fixed path (bus trunks, the power cord, the supply's own leads)
 function wire(pts, color, r = WIRE_R, opt = {}) {
-  for (let k = 0; k < pts.length - 1; k++) if (pts[k].y <= FLY && pts[k + 1].y <= FLY) markSeg(pts[k], pts[k + 1], color, 0, r > .04 || opt.trunk ? 1 : 0);
+  for (let k = 0; k < pts.length - 1; k++) if (pts[k].y <= FLY && pts[k + 1].y <= FLY) markSeg(pts[k], pts[k + 1], color, 0, r > .04 || opt.trunk || opt.wide ? 1 : 0);
   const m = tubeThrough(pts, r, color, opt.corner ?? .1); wireGroup.add(m); m.userData.wire = { path: roundPts(pts, opt.corner ?? .1, 6), r, info: opt.info }; return m;
 }
 // a routed wire from terminal A to terminal B. opt.outA / outB: direction [x,z] in which the wire leaves that terminal (a board edge);
@@ -4146,16 +4146,16 @@ tag(PSU, "12V 20A power supply", 0, 1.4, 0);
 {
   const zl = k => PT.L.z + .2 + k * .075, spx = -20.3 + PDX;
   const cordPts = [new V3(OUT.x - .4, FLR + .38, OUT.z), new V3(OUT.x - .4, FLR + .8, OUT.z + .25), new V3(-22.1 + PDX, -2.6, TBL.z0 - .55), new V3(-21.8 + PDX, -.35, TBL.z0 - .17), new V3(-21.65 + PDX, .11, TBL.z0 - .1), new V3(-21.5 + PDX, .1, TBL.z0 + .35), new V3(-20.7 + PDX, .1, zl(1)), new V3(spx, .12, zl(1))];
-  const cinfo = ["AC power cord", ["120 V from the floor outlet to the power supply", "3 conductors: line, neutral, ground"]];
-  CORDS.push(wire(cordPts, WC.acJ, .09, { fixed: true, corner: .3, info: cinfo }));
+  const cinfo = ["AC power cord", ["120 V from the floor outlet to the power supply", "3 conductors: line, neutral, ground", "about 7.8 mm across (18 AWG, three cores)"]];
+  CORDS.push(wire(cordPts, WC.acJ, .026, { fixed: true, wide: true, corner: .3, info: cinfo }));
   // the same cord for the tall mahogany table: over the moulded edge and down to an outlet in the room's floor
-  CORDS.push(wire([new V3(OUT.x - .4, -23.5 + .38, OUT.z - 1.3), new V3(OUT.x - .4, -22.2, OUT.z - 1.15), new V3(-22.05 + PDX, -12, TBL.z0 - 1.72), new V3(-21.85 + PDX, -1.6, TBL.z0 - 1.7), new V3(-21.75 + PDX, .17, TBL.z0 - 1.25), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, .09, { fixed: true, corner: .45, info: cinfo }));
+  CORDS.push(wire([new V3(OUT.x - .4, -23.5 + .38, OUT.z - 1.3), new V3(OUT.x - .4, -22.2, OUT.z - 1.15), new V3(-22.05 + PDX, -12, TBL.z0 - 1.72), new V3(-21.85 + PDX, -1.6, TBL.z0 - 1.7), new V3(-21.75 + PDX, .17, TBL.z0 - 1.25), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, .026, { fixed: true, wide: true, corner: .45, info: cinfo }));
   CORDS[1].visible = false;
   // and for the same table at a normal height: over its slimmer edge and down to the outlet, half a unit out
-  CORDS.push(wire([new V3(OUT.x - .4, -5 + .38, OUT.z - .5), new V3(OUT.x - .4, -5 + .9, OUT.z - .4), new V3(-22.05 + PDX, -2.6, TBL.z0 - .74), new V3(-21.85 + PDX, -.6, TBL.z0 - .72), new V3(-21.75 + PDX, .15, TBL.z0 - .5), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, .09, { fixed: true, corner: .3, info: cinfo }));
+  CORDS.push(wire([new V3(OUT.x - .4, -5 + .38, OUT.z - .5), new V3(OUT.x - .4, -5 + .9, OUT.z - .4), new V3(-22.05 + PDX, -2.6, TBL.z0 - .74), new V3(-21.85 + PDX, -.6, TBL.z0 - .72), new V3(-21.75 + PDX, .15, TBL.z0 - .5), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, .026, { fixed: true, wide: true, corner: .3, info: cinfo }));
   CORDS[2].visible = false;
   // each lead comes along the table in its own lane, rises in front of the terminal strip and drops onto its screw from above: nothing passes through the strip
-  [["L", WC.acL, "line"], ["N", WC.acN, "neutral"], ["G", WC.acG, "ground"]].forEach(([n, c, nm], k) => wire([new V3(spx - .05, .12, zl(1) + (k - 1) * .05), new V3(spx + .12, .12, zl(k)), new V3(PT[n].x, .12, zl(k)), ...psuDrop(PT[n]).reverse()], c, .026, { fixed: true, corner: .06, info: ["AC " + nm + " lead", ["from the power cord to the supply's " + n + " terminal"]] }));
+  [["L", WC.acL, "line"], ["N", WC.acN, "neutral"], ["G", WC.acG, "ground"]].forEach(([n, c, nm], k) => wire([new V3(spx - .05, .12, zl(1) + (k - 1) * .05), new V3(spx + .12, .12, zl(k)), new V3(PT[n].x, .12, zl(k)), ...psuDrop(PT[n]).reverse()], c, 1.15 * MM, { fixed: true, corner: .06, info: ["AC " + nm + " lead", ["from the power cord to the supply's " + n + " terminal", "one of the cord's three 18 AWG cores, about 2.3 mm across"]] }));
 }
 const BZ = -45.5 + PDZ, DBx = -12.6 + PDX;
 const FUSE = at(new THREE.Group(), -15.6 + PDX, 0, BZ); scene.add(FUSE); FUSE.add(at(box(.7, .22, .3, 0xd32f2f), 0, .14, 0)); FUSE.add(at(box(.25, .08, .2, 0xf9a825), 0, .29, 0));
@@ -4186,11 +4186,15 @@ function offsetPath(path, o) {
 }
 /* (round 107) the bus wires are drawn at their real size and place: 12 AWG, 3.4 mm over the insulation, lying on the table. TRUNKW keeps each one, so that a mechanism whose wiring is drawn true to life can cut it for its wire nut */
 const BUSR = 1.7 * MM, BUSY = 1.75 * MM, TRUNKW = [];
-TRUNKS.forEach((tr, ti) => { for (const [o, c] of [[OFF, WC.pos], [-OFF, WC.neg]]) { const p = offsetPath(tr, o), tinfo = [(c === WC.pos ? "+12V" : "GND") + " bus trunk (" + (["east", "west", "middle", "branch to the axes"][ti]) + ")", ["12 AWG stranded (3.4 mm over its insulation), lying on the table", "every mechanism taps into it with a wire nut"]]; TRUNKW.push({ c, p, info: tinfo, m: wire(p.map(q => new V3(q[0], BUSY, q[1])), c, BUSR, { fixed: true, trunk: true, info: tinfo }) }); const e = p[p.length - 1]; PWR.add(at(box(.24, .2, .14, 0x444444), e[0], .1, e[1])); } });
-wire([...psuDrop(PT["V+"]), new V3(PT["V+"].x, .12, BZ), new V3(-15.95 + PDX, fy + .06, BZ)], WC.pos, .045, { fixed: true, info: ["+12V supply lead", ["power supply V+ → 20 A fuse", "12 AWG"]] });
-wire([new V3(-15.25 + PDX, fy + .06, BZ), new V3(-14.5 + PDX, fy + .06, BZ)], WC.pos, .045, { fixed: true, info: ["+12V supply lead", ["fuse → main switch", "12 AWG"]] });
-wire([new V3(-13.9 + PDX, fy + .06, BZ), new V3(DBx - .5, fy + .06, BZ), new V3(DBx - .4, .17, BZ + .12), new V3(DBx - .1, .17, BZ + .12)], WC.pos, .045, { fixed: true, info: ["+12V supply lead", ["main switch → distribution block", "12 AWG"]] });
-wire([...psuDrop(PT["V-"]), new V3(PT["V-"].x, .12, BZ - .3), new V3(DBx - .5, fy, BZ - .3), new V3(DBx - .5, .17, BZ - .12), new V3(DBx - .1, .17, BZ - .12)], WC.neg, .04, { fixed: true, info: ["GND supply lead", ["power supply V− → distribution block", "12 AWG"]] });
+TRUNKS.forEach((tr, ti) => { for (const [o, c] of [[OFF, WC.pos], [-OFF, WC.neg]]) { const p = offsetPath(tr, o), tinfo = [(c === WC.pos ? "+12V" : "GND") + " bus trunk (" + (["east", "west", "middle", "branch to the axes"][ti]) + ")", ["12 AWG stranded (3.4 mm over its insulation), lying on the table", "every mechanism taps into it with a wire nut"]]; const e = p[p.length - 1], UP = 6 * MM; TRUNKW.push({ c, p, info: tinfo, up: UP, m: wire([...p.map(q => new V3(q[0], BUSY, q[1])), new V3(e[0], UP, e[1])], c, BUSR, { fixed: true, trunk: true, info: tinfo }) });
+    /* (round 110: a grey box stood on the end of each bus wire. In real life the wire just ends: its bare end is turned up into a small wire nut of its own, so that the live end can touch nothing) */
+    { const n = new THREE.Group(), k = new THREE.Mesh(new THREE.CylinderGeometry(3.4 * MM, 6.2 * MM, 23 * MM, 16), M(0xf2c200, { roughness: .55 })), sk = new THREE.Mesh(new THREE.CylinderGeometry(6.2 * MM, 6.7 * MM, 3 * MM, 16, 1, true), M(0xf2c200, { roughness: .55, side: THREE.DoubleSide })); n.add(at(k, 0, 23.5 * MM, 0), at(sk, 0, 10.5 * MM, 0)); at(n, e[0], 0, e[1]); PWR.add(n);
+      pinfo(n, "Wire nut on the end of the bus wire (twist-on connector)", ["the 12 AWG bus wire ends here: strip its end 12 mm, turn it up and twist a small wire nut onto it, so that the live end can touch nothing", "a mechanism added later can be joined in under this nut"], .1, "Connector"); n.userData.rwTerm = "wire nut";
+      const cu = at(cyl(1.025 * MM, 13.5 * MM, MET(0xb87333), "y", 8), e[0], 12.75 * MM, e[1]); pinfo(cu, "Bare end of the wire", ["the end of the 12 AWG bus wire, stripped 12 mm; it goes up into the wire nut"], null, "Connector"); cu.userData.rwTerm = "bare end"; PWR.add(cu); } } });
+wire([...psuDrop(PT["V+"]), new V3(PT["V+"].x, .12, BZ), new V3(-15.95 + PDX, fy + .06, BZ)], WC.pos, BUSR, { fixed: true, wide: true, info: ["+12V supply lead", ["power supply V+ → 20 A fuse", "12 AWG"]] });
+wire([new V3(-15.25 + PDX, fy + .06, BZ), new V3(-14.5 + PDX, fy + .06, BZ)], WC.pos, BUSR, { fixed: true, wide: true, info: ["+12V supply lead", ["fuse → main switch", "12 AWG"]] });
+wire([new V3(-13.9 + PDX, fy + .06, BZ), new V3(DBx - .5, fy + .06, BZ), new V3(DBx - .4, .17, BZ + .12), new V3(DBx - .1, .17, BZ + .12)], WC.pos, BUSR, { fixed: true, wide: true, info: ["+12V supply lead", ["main switch → distribution block", "12 AWG"]] });
+wire([...psuDrop(PT["V-"]), new V3(PT["V-"].x, .12, BZ - .3), new V3(DBx - .5, fy, BZ - .3), new V3(DBx - .5, .17, BZ - .12), new V3(DBx - .1, .17, BZ - .12)], WC.neg, BUSR, { fixed: true, wide: true, info: ["GND supply lead", ["power supply V− → distribution block", "12 AWG"]] });
 { // each trunk wire is screwed onto its own bar of the distribution block (white on the + bar, black on the - bar; the west trunk's black wire arches over the + bar)
   const j = (pts, c) => wire(pts.map(p => new V3(...p)), c, BUSR, { fixed: true, trunk: true, corner: .05, info: [(c === WC.pos ? "+12V" : "GND") + " bus trunk", ["12 AWG, on the distribution block"]] });
   j([[DBx + .1, .17, BZ + .12], [DBx + .34, .17, BZ + .12], [DBx + .41, BUSY, BZ + OFF]], WC.pos); j([[DBx + .1, .17, BZ - .12], [DBx + .34, .17, BZ - .12], [DBx + .41, BUSY, BZ - OFF]], WC.neg);
@@ -4236,42 +4240,56 @@ function feedFrom(feed, label) {
   [[OFF, P, tp, WC.pos, aP], [-OFF, N, tn, WC.neg, aN]].forEach(([o, T, lp, c, along], i) => {
     const tx = nb.p[0] + nb.n[0] * o + nb.dir[0] * along, tz = nb.p[1] + nb.n[1] * o + nb.dir[1] * along;
     made.push(tTap(tx, tz, nb.dir, c)); const to = termOut(obj, lp);
-    made.push(routeWire(new V3(tx + out[0] * .085, .2, tz + out[1] * .085), T, c, 0, 0, { outA: out, stubA: .4, liftA: .225, outB: to && to.out, stubB: stubs[i] ?? (to && to.stub), info: [(i ? "GND" : "+12V") + " branch", ["wire nut on the bus → " + partName(obj), "18 AWG"]] }));
+    made.push(routeWire(new V3(tx + out[0] * .085, .2, tz + out[1] * .085), T, c, 0, 0, { r: AWGR(18), outA: out, stubA: .4, liftA: .225, outB: to && to.out, stubB: stubs[i] ?? (to && to.stub), info: [(i ? "GND" : "+12V") + " branch", ["wire nut on the bus → " + partName(obj), "18 AWG"]] }));
     if (!i && label) tag(PWR, label, tx, .7, tz); });
   return made.filter(Boolean);
 }
-/* (round 107) a mechanism whose wiring is drawn true to life (s.real, built in fwire.js): its own two wire nuts on the bus, and every wire as a path at its real diameter, in the versions s.real.ver.
-   The schematic feed drawn by feedFrom (made) belongs to the other versions. A wire nut on the bus is hidden with the wiring, so each set of nuts is in a group of its own for the version */
+/* (round 107; round 110: for every mechanism) a mechanism whose wiring is drawn true to life (s.real: the Ferris wheel's is built by ferrisReal, the others' with rwKit): its own two wire nuts on the bus,
+   and every wire as a path at its real diameter, in the versions s.real.ver. The schematic feed drawn by feedFrom (made) belongs to the other versions, if there are any.
+   A wire nut on the bus is hidden with the wiring, so each set of nuts is in a group of its own for the version.
+   THE BUS WIRE IS CUT AT EVERY NUT. Several mechanisms tap the same trunk, so a trunk is drawn in pieces: the long runs between the nuts (trunkPieces, drawn once every mechanism has made its cuts), and at each
+   nut two short ends that turn up into it, their last 12 mm bare. (In a version of a mechanism that does not use the nut, a straight piece closes the gap instead.) */
 function realWiring(s, made) {
-  const R = s.real, vw = (s.verWires = s.verWires || []), GO = new THREE.Group(), GR = new THREE.Group(); PWR.add(GO, GR);
+  const R = s.real, nm = R.nm || "the Ferris wheel", vw = (s.verWires = s.verWires || []), GO = new THREE.Group(), GR = new THREE.Group(); PWR.add(GO, GR);
   for (const o of made) { if (o.parent === PWR) GO.add(o); else { vw.push([o, R.others]); o.visible = R.others.includes(s.ver); o.userData.variant = true; } }
   vw.push([GO, R.others], [GR, R.ver]); GO.visible = R.others.includes(s.ver); GR.visible = R.ver.includes(s.ver);
   const W = p => s.g.localToWorld(p.clone()), draw = (pts, w, ver = R.ver) => { const cr = w.corner ?? 3 * MM, m = tubeThrough(pts, w.r, w.color, cr); wireGroup.add(m); let L = 0; for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]);
-    m.userData.wire = { path: roundPts(pts, cr, 6), raw: pts, r: w.r, info: [w.info[0], [...w.info[1], "length: " + fmtLen(L + (w.extra || 0))]], len: L, real: true }; m.userData.variant = true; m.userData.noBatch = true;   /* (it can be laid again in the wiring editor: drawn as itself, never as part of a baked mesh) */ vw.push([m, ver]); m.visible = ver.includes(s.ver); return m; };
-  s.real.meshes = [];
-  /* each branch wire: its wire nut ON the bus. The bus wire is cut there; its two ends and the branch wire turn up, side by side, into one upright nut. The branch then runs straight to the mechanism;
-     the one that starts on the farther bus wire is lifted over the nearer bus wire in a small bridge */
-  const NBm = 12 * MM, top = 20 * MM, hopY = 7 * MM;
-  for (const f of R.feed) { const p0 = W(f.pts[0]), nb = nearestOnBus(p0.x, p0.z), o = f.color === WC.pos ? OFF : -OFF, T = [nb.p[0] + nb.n[0] * o, nb.p[1] + nb.n[1] * o], sg = Math.sign((p0.x - T[0]) * nb.n[0] + (p0.z - T[1]) * nb.n[1]) || 1, out = [nb.n[0] * sg, nb.n[1] * sg], d = nb.dir, r18 = f.pts[0].y;
-    const tr = TRUNKW.find(q => q.c === f.color && q.p.some((a, i) => { const b = q.p[i + 1]; if (!b) return false; const ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez, t = ((T[0] - a[0]) * ex + (T[1] - a[1]) * ez) / L2, px = a[0] + ex * t, pz = a[1] + ez * t; if (t > 0 && t < 1 && Math.hypot(px - T[0], pz - T[1]) < .02) { q.cut = [i, ex / Math.sqrt(L2), ez / Math.sqrt(L2)]; return true; } return false; }));
-    if (tr) { const [i, ux, uz] = tr.cut, g = 1.75 * MM, v3 = (q, y = BUSY) => new V3(q[0], y, q[1]), A = [T[0] - ux * g, T[1] - uz * g], B = [T[0] + ux * g, T[1] + uz * g], inf = [tr.info[0], [...tr.info[1], "CUT at the Ferris wheel's wire nut: strip both ends 12 mm; they turn up into the nut side by side with the branch wire"]];
-      vw.push([tr.m, R.others]); tr.m.visible = R.others.includes(s.ver); tr.m.userData.variant = true;
-      s.real.meshes.push(draw([...tr.p.slice(0, i + 1).map(q => v3(q)), v3(A), v3(A, top)], { r: BUSR, color: f.color, corner: 5 * MM, info: inf }), draw([v3(B, top), v3(B), ...tr.p.slice(i + 1).map(q => v3(q))], { r: BUSR, color: f.color, corner: 5 * MM, info: inf })); }
+    m.userData.wire = { path: roundPts(pts, cr, 6), raw: pts, r: w.r, info: [w.info[0], w.noLen ? w.info[1] : [...w.info[1], "length: " + fmtLen(L + (w.extra || 0))]], len: L, real: true }; m.userData.variant = true; m.userData.noBatch = true;   /* (it can be laid again in the wiring editor: drawn as itself, never as part of a baked mesh) */ vw.push([m, ver]); m.visible = ver.includes(s.ver); return m; };
+  R.meshes = [];
+  /* each branch wire: its wire nut ON the bus. The bus wire is cut there; its two ends and the branch wire turn up, side by side, into one upright nut: each is stripped 12 mm, and its insulation ends just under
+     the nut's skirt. The branch then runs straight to the mechanism; the one that starts on the farther bus wire is lifted over the nearer bus wire in a small bridge */
+  const NBm = 12 * MM, top = 6 * MM, hopY = 5.5 * MM;
+  const bare = (x, z, d, what) => { const c = at(cyl(d / 2 * MM, 13.5 * MM, MET(0xb87333), "y", 8), x, 12.75 * MM, z); pinfo(c, "Bare end of the wire", [what, "stripped 12 mm; it goes up into the wire nut. In real life push the insulation right up to the nut: 3 mm of copper are left showing below it here so that the stripped end can be seen"], null, "Connector"); c.userData.rwTerm = "bare end"; GR.add(c); };
+  R.feed.forEach((f, fi) => { const p0 = W(f.pts[0]), nb = nearestOnBus(p0.x, p0.z), o = f.color === WC.pos ? OFF : -OFF, T = [nb.p[0] + nb.n[0] * o, nb.p[1] + nb.n[1] * o], sg = Math.sign((p0.x - T[0]) * nb.n[0] + (p0.z - T[1]) * nb.n[1]) || 1, out = [nb.n[0] * sg, nb.n[1] * sg], r18 = f.pts[0].y;
+    let hit = null; const tr = TRUNKW.find(q => q.c === f.color && q.p.some((a, i) => { const b = q.p[i + 1]; if (!b) return false; const ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez, t = ((T[0] - a[0]) * ex + (T[1] - a[1]) * ez) / L2, px = a[0] + ex * t, pz = a[1] + ez * t; if (t > 0 && t < 1 && Math.hypot(px - T[0], pz - T[1]) < .02) { const L = Math.sqrt(L2); hit = [i, ex / L, ez / L, t * L]; return true; } return false; }));
+    if (tr) { const [i, ux, uz, al] = hit, g = 1.75 * MM, st = 16.75 * MM, v3 = (q, y = BUSY) => new V3(q[0], y, q[1]), A = [T[0] - ux * g, T[1] - uz * g], B = [T[0] + ux * g, T[1] + uz * g], A2 = [T[0] - ux * st, T[1] - uz * st], B2 = [T[0] + ux * st, T[1] + uz * st];
+      const inf = [tr.info[0], [...tr.info[1], "CUT at the wire nut of " + nm + ": strip both ends 12 mm; they turn up into the nut side by side with the branch wire"]];
+      (tr.cuts = tr.cuts || []).push({ i, al, A2, B2 });
+      R.meshes.push(draw([v3(A2), v3(A), v3(A, top)], { r: BUSR, color: f.color, corner: 4 * MM, info: inf, noLen: true }), draw([v3(B, top), v3(B), v3(B2)], { r: BUSR, color: f.color, corner: 4 * MM, info: inf, noLen: true }));
+      if (R.others.length) draw([v3(A2), v3(B2)], { r: BUSR, color: f.color, corner: 0, info: tr.info, noLen: true }, R.others);
+      for (const q of [A, B]) bare(q[0], q[1], 2.05, "one of the two cut ends of the 12 AWG bus wire"); }
     { const n = new THREE.Group(), col = f.color === WC.pos ? 0xd32f2f : 0x1565c0, k = new THREE.Mesh(new THREE.CylinderGeometry(4 * MM, 7.2 * MM, 27 * MM, 16), M(col, { roughness: .55 })); k.castShadow = true; n.add(at(k, 0, NBm + 13.5 * MM, 0)); const sk = new THREE.Mesh(new THREE.CylinderGeometry(7.2 * MM, 7.7 * MM, 3 * MM, 16, 1, true), M(col, { roughness: .55, side: THREE.DoubleSide })); n.add(at(sk, 0, NBm - 1.5 * MM, 0)); at(n, T[0], 0, T[1]); GR.add(n);
-      pinfo(n, "Wire nut on the bus wire (twist-on connector)", ["the 12 AWG bus wire is cut here. Its two ends and the 18 AWG branch wire, each stripped 12 mm, turn up side by side into this one nut: hold the three ends level and twist the nut on clockwise until the wires turn with it, then pull on each wire", "a red or tan nut whose box lists two 12 AWG with one 18 AWG; it stands upright on the wires", "the bus goes on through the nut: nothing else is connected here"], .1, "Connector"); }
-    const F0 = [T[0] + out[0] * 2.75 * MM, T[1] + out[1] * 2.75 * MM], hop = sg * o < 0, pts = [new V3(F0[0], top, F0[1])];
+      pinfo(n, "Wire nut on the bus wire (twist-on connector)", ["the 12 AWG bus wire is cut here. Its two ends and the " + (f.g || 18) + " AWG branch wire to " + nm + ", each stripped 12 mm, turn up side by side into this one nut: hold the three ends level and twist the nut on clockwise until the wires turn with it, then pull on each wire", "a red or tan nut whose box lists two 12 AWG with one 18 AWG; it stands upright on the wires", "the bus goes on through the nut: nothing else is connected here"], .1, "Connector"); n.userData.rwTerm = "wire nut"; }
+    const F0 = [T[0] + out[0] * 2.75 * MM, T[1] + out[1] * 2.75 * MM], hop = sg * o < 0, pts = [new V3(F0[0], top, F0[1])]; bare(F0[0], F0[1], f.g === 22 ? .64 : 1.02, "the branch wire to " + nm);
     if (hop) { const e = 2 * OFF + 6 * MM; pts.push(new V3(F0[0], hopY, F0[1]), new V3(T[0] + out[0] * e, hopY, T[1] + out[1] * e), new V3(T[0] + out[0] * e, r18, T[1] + out[1] * e)); } else pts.push(new V3(F0[0], r18, F0[1]));
-    f.pre = pts; f.mesh = draw([...pts, ...f.pts.map(W)], { r: AWGR(f.g), color: f.color, corner: 3 * MM, info: [f.info[0], f.info[1].concat(hop ? ["it starts on the farther bus wire and is lifted over the nearer one in a small bridge"] : [])] }); s.real.meshes.push(f.mesh); }
-  for (const w of R.wires) { w.mesh = draw(w.pts.map(W), w); s.real.meshes.push(w.mesh); }
+    f.pre = pts; f.mesh = draw([...pts, ...f.pts.map(W)], { r: AWGR(f.g), color: f.color, corner: 3 * MM, info: [f.info[0], f.info[1].concat(hop ? ["it starts on the farther bus wire and is lifted over the nearer one in a small bridge"] : [])] }); R.meshes.push(f.mesh);
+    if (!fi && R.label) tag(PWR, R.label, T[0], .7, T[1]); });
+  for (const w of R.wires) { w.mesh = draw(w.pts.map(W), w); R.meshes.push(w.mesh); }
   /* (for the wiring editor) every wire that can be laid again, and the way to draw one again from its points (w.mm: millimetres in the mechanism's own frame; a branch wire keeps its start on the bus, w.pre) */
   R.all = R.wires.concat(R.feed);
   R.redraw = w => { const pts = (w.pre || []).concat(w.mm.map(p => W(new V3(p[0] * MM, p[1] * MM, p[2] * MM)))), cr = w.corner ?? 3 * MM, rp = roundPts(pts, cr, 6), u = w.mesh.userData.wire; w.mesh.geometry.dispose(); w.mesh.geometry = tubeGeo(rp, w.r); let L = 0; for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]); u.path = rp; u.raw = pts; u.len = L; u.info[1][u.info[1].length - 1] = "length: " + fmtLen(L); };
 }
+/* the long runs of each bus trunk between its wire nuts (see realWiring). A trunk that no nut has cut stays the one wire it was drawn as */
+function trunkPieces() { for (const tr of TRUNKW) { if (!tr.cuts) continue; const cuts = tr.cuts.sort((a, b) => a.i - b.i || a.al - b.al), v3 = (q, y = BUSY) => new V3(q[0], y, q[1]), out = []; let cur = [v3(tr.p[0])], seg = 0;
+    for (const c of cuts) { while (seg < c.i) cur.push(v3(tr.p[++seg])); cur.push(v3(c.A2)); out.push(cur); cur = [v3(c.B2)]; }
+    while (seg < tr.p.length - 1) cur.push(v3(tr.p[++seg])); if (tr.up) cur.push(v3(tr.p[tr.p.length - 1], tr.up)); out.push(cur);
+    wireGroup.remove(tr.m); tr.m.geometry.dispose(); tr.pieces = out.map(pts => { const m = tubeThrough(pts, BUSR, tr.c, .1); wireGroup.add(m); m.userData.wire = { path: roundPts(pts, .1, 6), raw: pts, r: BUSR, info: tr.info, real: true }; return m; }); } }
 const AWGR = g => ({ 12: 1.7, 18: 1.05, 22: .8 }[g] || .65) * MM;
 scene.updateMatrixWorld(true);
 [...(FINEL ? [[FIN, "tap → finish arch"]] : []), [TT, "tap → spinning top"], ...(CV ? [[CV, "tap → conveyors"]] : []), [WL, "tap → pop-up wall"], [FE, "tap → ferris wheel"], [LW, "tap → Lower Wacker gates"],
   [TI, "tap → platforms"], [SB, "tap → sliding bridge"], [AX, "tap → axes"]].forEach(([s, l]) => {
-  const made = feedFrom(s.feed, l); if (s.feed2) feedFrom(s.feed2, null); if (s.real) realWiring(s, made);
+  /* (round 110: a mechanism whose wiring is real in every version has no schematic feed at all) */
+  const allReal = s.real && !s.real.others.length, made = allReal ? [] : feedFrom(s.feed, l); if (s.feed2 && !allReal) feedFrom(s.feed2, null); if (s.real) { if (allReal) s.real.label = l; realWiring(s, made); }
   // a motor runs either way round, so its two leads go to whichever terminals let them run side by side without crossing (the + mark moves with them)
   for (let k = 0; k + 1 < s.conns.length; k++) { const c1 = s.conns[k], c2 = s.conns[k + 1]; if (c1.b[0] !== c2.b[0] || c1.a[0] !== c2.a[0] || !Array.isArray(c1.b[0].terms) || c1.opt.via) continue;
     const w = (o, p) => o.localToWorld(p.clone()), A1 = w(c1.a[0], c1.a[1]), A2 = w(c2.a[0], c2.a[1]), B1 = w(c1.b[0], c1.b[1]), B2 = w(c2.b[0], c2.b[1]), dd = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -4286,16 +4304,17 @@ scene.updateMatrixWorld(true);
     const gap = alo(B1) - alo(A1); if (gap < .22 || gap > 2.5) continue; const sh = lat(B1) - lat(A1), lead = (sh >= 0) === (lat(A1) > lat(A2)) ? 0 : 1;
     [[A1, B1, c1], [A2, B2, c2]].forEach(([A, B, cn], i) => { const m = Math.abs(sh) < .02 ? 0 : gap / 2 + (i === lead ? -.065 : .065), d = lat(B) - lat(A);
       const P1 = new V3(A.x + u[0] * m, A.y, A.z + u[1] * m), P2 = new V3(P1.x - u[1] * d, B.y, P1.z + u[0] * d);
-      wire(m ? [A, P1, P2, B] : [A, B], cn.color, WIRE_R, { corner: .06, info: [WNAME[cn.color] || "wire", [partName(cn.a[0]) + " → " + partName(cn.b[0]), "18 AWG"]] }); cn.done = true; }); }
+      wire(m ? [A, P1, P2, B] : [A, B], cn.color, AWGR(18), { corner: .06, info: [WNAME[cn.color] || "wire", [partName(cn.a[0]) + " → " + partName(cn.b[0]), "18 AWG"]] }); cn.done = true; }); }
   s.conns.forEach(cn => { if (cn.done) return; const A = cn.a[0].localToWorld(cn.a[1].clone()), B = cn.b[0].localToWorld(cn.b[1].clone());
     const viaB = (cn.opt.via || []).map(p => { const w = s.g.localToWorld(new V3(p[0], 0, p[2])); return new V3(w.x, p[1] == null ? B.y : p[1], w.z); });
     const ta = A.y < .35 ? termOut(cn.a[0], cn.a[1]) : null, tb = B.y < .35 && !viaB.length ? termOut(cn.b[0], cn.b[1]) : null;
     const vo = cn.opt.viaOut, hh = s.g.rotation.y, viaOutB = vo && [vo[0] * Math.cos(hh) + vo[1] * Math.sin(hh), -vo[0] * Math.sin(hh) + vo[1] * Math.cos(hh)];
     const viaA = (cn.opt.viaA || []).map(p => { const w = s.g.localToWorld(new V3(p[0], 0, p[2])); return new V3(w.x, p[1] == null ? A.y : p[1], w.z); });
-    const wm = routeWire(A, B, cn.color, 0, 0, { r: cn.opt.r, corner: cn.opt.corner, viaA, viaB, viaOutB, outA: ta && ta.out, stubA: ta && ta.stub, outB: tb && tb.out, stubB: tb && tb.stub,
-      info: [WNAME[cn.color] || "wire", [partName(cn.a[0]) + " → " + partName(cn.b[0]), cn.r >= .025 ? "18 AWG" : "22 AWG"].concat(cn.opt.r ? ["drawn at its real size where it runs to the switch"] : [])] });
+    const wm = routeWire(A, B, cn.color, 0, 0, { r: cn.opt.r ?? AWGR(cn.r >= .025 ? 18 : 22), corner: cn.opt.corner, viaA, viaB, viaOutB, outA: ta && ta.out, stubA: ta && ta.stub, outB: tb && tb.out, stubB: tb && tb.stub,
+      info: [WNAME[cn.color] || "wire", [partName(cn.a[0]) + " → " + partName(cn.b[0]), cn.r >= .025 ? "18 AWG" : "22 AWG"]] });
     if (cn.opt.ver && wm) { (s.verWires = s.verWires || []).push([wm, cn.opt.ver]); wm.visible = cn.opt.ver.includes(s.ver); wm.userData.variant = true; } });   /* (round 86: a wire that belongs to some versions of a mechanism only, e.g. the leads of the axes' two motors) */
 });
+trunkPieces();
 
 // ---------- views (menu + tour stops) ----------
 const btns = document.getElementById("btns"), info = document.getElementById("info");
@@ -5184,7 +5203,10 @@ WIRES.forEach(m => { const w = m.userData.wire, pk = new THREE.Mesh(tubeGeo(w.pa
 const sleeve = col => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .62, depthTest: false, depthWrite: false })); m.renderOrder = 996; m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
 const haloHover = sleeve(0xfff176), haloPin = sleeve(0xffb300); let pinWire = null, soloWire = null;
 function setHalo(h, w) { if (h.wire === w) return; h.wire = w; h.visible = !!w; if (w) { h.geometry.dispose(); h.geometry = tubeGeo(w.userData.wire.path, w.userData.wire.r * 1.7 + .03, 10); } }
-function setSolo(w) { soloWire = w; WIRES.forEach(m => m.visible = (!w || m === w) && m !== CORDS[FLR < -5 ? 0 : 1]); }   // of the two power cords only the one for the floor in use
+function setSolo(w) { soloWire = w; const hid = new Set(CORDS.filter((c, i) => i < 3 && i !== (CORDS.want || 0)));   // of the power cords only the one for the table in use
+  /* (round 110: letting a pinned wire go used to show every wire there is, also those of the versions of a mechanism that are not shown: thick schematic wires that ended in nothing) */
+  if (!w) for (const s of stations) for (const [wm, vs] of s.verWires || []) if (!vs.includes(s.ver)) hid.add(wm);
+  WIRES.forEach(m => m.visible = (!w || m === w) && !hid.has(m)); }
 // scenery that has been hidden leaves its outline box behind: point at the empty box and click to bring that piece back
 scene.updateMatrixWorld(true); DECOR.forEach(d => { d.userData.box = new THREE.Box3().setFromObject(d); });
 const ghost = new THREE.Group(); ghost.visible = false; scene.add(ghost);
@@ -7332,7 +7354,7 @@ const ART = (() => {
   const applyH = () => { if (!built) return; const sh = SHV(); g.position.y = sh; under.position.y = -sh; if (ARTFX.mu) ARTFX.mu.position.y = 2 * YF + sh; { const flip = o => { if (o.userData.tbl) o.visible = (o.userData.tbl === "low") === low; }; under.traverse(flip); if (ARTFX.mu) ARTFX.mu.traverse(flip); g.children.forEach(flip); } g.updateMatrixWorld(true); };
   const set = v => { ART.on = v; if (v && !built) build(); applyH(); g.visible = v; PLAIN.visible = !v; FLR = v ? YF + SHV() : -5; TBX = v ? (low ? ART.TBXlow || ART.TBX : ART.TBX) : 0; ROOMB = v ? { x0: X0, x1: X1, z0: Z0, z1: Z1, y1: YT + SHV() } : null;
     scene.background = v ? artBg : plainBg; hemi.color.copy(v ? new THREE.Color(0xe6eefa) : L0.hs); hemi.groundColor.copy(v ? new THREE.Color(0x58768f) : L0.hg); hemi.intensity = v ? 1.0 : L0.hi; sun.color.copy(v ? new THREE.Color(0xfff4e2) : L0.sc); sun.intensity = v ? 1.75 : L0.si;
-    OUTG.position.set(0, v ? FLR + 5 : 0, v ? (low ? -.5 : -1.3) : 0); { const want = !v ? 0 : low ? 2 : 1; CORDS.slice(0, 3).forEach((c, i) => { if (c) { if (i !== want && soloWire === c) setSolo(null); c.visible = i === want && !soloWire; } }); }
+    OUTG.position.set(0, v ? FLR + 5 : 0, v ? (low ? -.5 : -1.3) : 0); { const want = !v ? 0 : low ? 2 : 1; CORDS.want = want; CORDS.slice(0, 3).forEach((c, i) => { if (c) { if (i !== want && soloWire === c) setSolo(null); c.visible = i === want && !soloWire; } }); }
     { const tall = v && !low; if (dimRow) dimRow[1] = dimTxt[tall ? 1 : 0]; if (dimTag) { dimTag.owner = tall ? "-" : "all"; dimArtTag.owner = tall ? "all" : "-"; } }
     if (dimTag) { dimTag.g.visible = dimTag.o.visible = false; dimArtTag.g.visible = dimArtTag.o.visible = false; }
     controls.maxPolarAngle = Math.PI * (v ? .86 : .49);          // in the room you may tip the view up to look at the ceiling
@@ -10209,7 +10231,7 @@ const MECH = (() => {
     if (it) { const s = it.s, mx = s.maxMag ?? RATES.length - 1; $("mkName").textContent = it.name; $("mkSub").textContent = (it.sub ? it.sub + " · " : "") + `mechanism ${it.i + 1} of ${n}`;
       $("mkBody").innerHTML = "" + (s.fixed ? `<p class="mkStill">Nothing here is driven: this one works by its shape alone.</p>` : `<div class="mkRun" id="mkRun"><div class="tlSeg">${s.noRev ? "" : `<button data-a="rev" title="Run it backwards">◀ Reverse</button>`}<button data-a="pause" title="Stop it (space bar)">❚❚ Pause</button><button data-a="fwd" title="Run it forwards">${s.noRev ? "Run ▶" : "Forward ▶"}</button></div>
           <div class="mkSpd"><span>Speed</span><button class="mkStep" id="mkSlow" aria-label="Slower">−</button><input type="range" id="mkRange" min="0" max="${mx}" step="1" aria-label="Speed"><button class="mkStep" id="mkFast" aria-label="Faster">+</button><output id="mkOut"></output></div></div>`)
-        + `<div class="mkActs">${course.includes(s) ? `<button id="mkCar" title="Put a car at the way in and watch it go through">Send a car through</button>` : ""}${(() => { /* (6 Dec 2026) a long list of versions (the Ferris wheel has 13) filled the sheet and left the picture a strip: only the chosen ones are listed until the visitor asks for the rest */ const acts = s.actions || [], lab = a => typeof a[0] === "function" ? a[0]() : a[0], nOff = acts.filter(a => /^○ /.test(lab(a))).length, fold = nOff >= 3; return acts.map((a, i) => fold && !S.actOpen && /^○ /.test(lab(a)) ? "" : `<button data-x="${i}">${esc(lab(a))}</button>`).join("") + (fold ? `<button id="mkFold" class="mkFold" title="${S.actOpen ? "List only the chosen version" : "List every version to choose another"}">${S.actOpen ? "Hide the other versions ▴" : `Other versions (${nOff}) ▾`}</button>` : ""); })()}${INO[s.key] ? /* (round 107) the program of this mechanism's Arduino Nano: always in sight while the mechanism is open (and on every one of its part cards, beside the 3D files) */ `<button id="mkInoA" style="background:#1f2937;border-color:#1f2937;color:#fff${inoOf(s) ? "" : ";display:none"}" title="The program of this mechanism's Arduino Nano (.ino): open it in the Arduino program and upload it to the Nano">⬇ Arduino code (.ino)</button>` : ""}${s.real && s.real.all ? `<button id="mkWedA" style="background:#1d4ed8;border-color:#1d4ed8;color:#fff${s.real.ver.includes(s.ver) ? "" : ";display:none"}" title="Move this mechanism's wires and boards about: snap grid, right angles, bridges. A wire cannot be pulled off its terminal">✏ Edit wiring</button>` : ""}</div>`
+        + `<div class="mkActs">${course.includes(s) ? `<button id="mkCar" title="Put a car at the way in and watch it go through">Send a car through</button>` : ""}${(() => { /* (6 Dec 2026) a long list of versions (the Ferris wheel has 13) filled the sheet and left the picture a strip: only the chosen ones are listed until the visitor asks for the rest */ const acts = s.actions || [], lab = a => typeof a[0] === "function" ? a[0]() : a[0], nOff = acts.filter(a => /^○ /.test(lab(a))).length, fold = nOff >= 3; return acts.map((a, i) => fold && !S.actOpen && /^○ /.test(lab(a)) ? "" : `<button data-x="${i}">${esc(lab(a))}</button>`).join("") + (fold ? `<button id="mkFold" class="mkFold" title="${S.actOpen ? "List only the chosen version" : "List every version to choose another"}">${S.actOpen ? "Hide the other versions ▴" : `Other versions (${nOff}) ▾`}</button>` : ""); })()}${INO[s.key] ? /* (round 107) the program of this mechanism's Arduino Nano: always in sight while the mechanism is open (and on every one of its part cards, beside the 3D files) */ `<button id="mkInoA" style="background:#1f2937;border-color:#1f2937;color:#fff${inoOf(s) ? "" : ";display:none"}" title="The program of this mechanism's Arduino Nano (.ino): open it in the Arduino program and upload it to the Nano">⬇ Arduino code (.ino)</button>` : ""}${s.real && s.real.all && s.key === "ferris" ? `<button id="mkWedA" style="background:#1d4ed8;border-color:#1d4ed8;color:#fff${s.real.ver.includes(s.ver) ? "" : ";display:none"}" title="Move this mechanism's wires and boards about: snap grid, right angles, bridges. A wire cannot be pulled off its terminal">✏ Edit wiring</button>` : ""}</div>`
         + `<div class="tlSeg mkTabs" id="mkTabs"><button data-t="how">How it works</button><button data-t="parts">Parts</button><button data-t="size">Sizes</button><button data-t="view">Display</button></div><div class="mkPane" id="mkPane" style="display:none"></div>`;
       if ($("mkRun")) { for (const b of $("mkRun").querySelectorAll("[data-a]")) b.onclick = () => run(s, q => { const a = b.dataset.a; if (a === "rev") { q.dir = -1; q.paused = false; } else if (a === "fwd") { q.dir = 1; q.paused = false; } else q.paused = !q.paused; });
         $("mkRange").oninput = e => run(s, q => { q.mag = clamp(+e.target.value | 0, 0, mx); if (q.paused) q.paused = false; }); $("mkSlow").onclick = () => run(s, q => { q.mag = Math.max(0, q.mag - 1); }); $("mkFast").onclick = () => run(s, q => { q.mag = Math.min(mx, q.mag + 1); if (q.paused) q.paused = false; }); paintRun(); }
@@ -12476,6 +12498,181 @@ const WARM = (() => { const S = { done: false, step: "" }; if (window.GAME) retu
    A wire nut stands UPRIGHT here, its open end down: every wire that meets in it comes in along the table from its own side and turns up into it.
    All coordinates are millimetres in the mechanism's own frame (x along the road, y up from the table, z across: the drive side is -z).
    ferrisReal() builds the parts into `par` and returns { wires, feed, mark }. main.js (realWiring) draws them and makes the two joints on the bus. */
+/* (round 110, 13 Dec 2026) THE KIT FOR WIRING DRAWN TRUE TO LIFE, for every mechanism (the Ferris wheel's, of round 107, was the first and has its own copy of these things in ferrisReal).
+   The user: "do a complete wiring audit for the entire project so that all the wiring is very neat, not self-intersecting, just like what we did for the Ferris wheel ... Every wire has either stripped ending that has
+   copper going into a wire nut, or it goes from a wire to a jumper wire, and it shows a smooth transition for that as well ... real life thin wires ... Wires cannot clip through anything."
+   Every part is drawn at its real size and every wire at its real diameter; a wire runs in straight lines with square corners, flat on the table or flat on the post it climbs, and ENDS IN something:
+     a wire nut (its last 12 mm bare, turned up into the nut), a screw terminal (its bare end in the block, under the screw), a solder pad or a solder tag (under heat-shrink tube),
+     a jumper socket on a header pin, or a soldered joint under heat-shrink tube where a hook-up wire goes over into a jumper wire.
+   All coordinates are millimetres in the frame of the group the kit is made for (x, y up from the table, z). t/audit.js checks every wire against every part, every other wire and itself, and that
+   each of its two ends is in one of these terminations (userData.rwTerm). */
+function rwKit(par) {
+  const G = new THREE.Group(); par.add(G); FEEDT.push(G); G.userData.rwKit = true;
+  const P = (x, y, z) => new V3(x * MM, y * MM, z * MM);
+  const bx = (w, h, d, c, x, y, z) => at(box(w * MM, h * MM, d * MM, c), x * MM, y * MM, z * MM), cy = (r, h, c, ax, x, y, z, seg = 12) => at(cyl(r * MM, h * MM, c, ax, seg), x * MM, y * MM, z * MM);
+  /* [over its insulation, what it is, the radius of its bends, the bare conductor] */
+  const AWG = { 12: [3.4, "12 AWG stranded (3.4 mm over its insulation)", 5, 2.05], 18: [2.1, "18 AWG stranded hook-up wire (2.1 mm over its insulation)", 3, 1.02], 22: [1.6, "22 AWG stranded hook-up wire (1.6 mm over its insulation)", 2.5, .64],
+    J: [1.3, "a Dupont jumper wire (about 28 AWG, 1.3 mm over its insulation)", 2, .4], S: [1.3, "one of the three wires of a servo cable (about 26 AWG, 1.3 mm over its insulation)", 2, .45] };
+  const yT = g => AWG[g][0] / 2 + .05, wires = [], feed = [];
+  const LEN = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); return L; };
+  /* O(start, "x", 1840, "z", -470, ...): a path of straight runs, each along one axis to the value given ("p", [x, y, z]: straight to that point) */
+  const O = (p, ...st) => { const out = [p.slice(0, 3)]; let q = p.slice(0, 3); for (let i = 0; i < st.length; i += 2) { q = st[i] === "p" ? st[i + 1].slice(0, 3) : q.map((v, k) => k === "xyz".indexOf(st[i]) ? st[i + 1] : v); const l = out[out.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1], q[2] - l[2]) > .01) out.push(q); } return out; };
+  const W = (pts, g, color, title, what, more) => { const w = { pts: pts.map(p => P(p[0], p[1], p[2])), r: AWG[g][0] / 2 * MM, color, corner: AWG[g][2] * MM, info: [title, [what, AWG[g][1]].concat(more || [])], mm: pts, g, ends: {} }; wires.push(w); return w; };
+  /* a branch wire from the bus: its first point lies straight out from the bus wire (realWiring puts the wire nut on the bus there) */
+  const F = (pts, g, color, title, what, more) => { const f = { color, g, pts: pts.map(p => P(p[0], p[1], p[2])), mm: pts, info: [title, [what, AWG[g][1]].concat(more || [])], ends: {} }; feed.push(f); return f; };
+  const info = (o, title, lines, kind, term) => { pinfo(o, title, lines, null, kind); if (term !== false) o.userData.rwTerm = term || title; return o; };
+  /* a quarter turn q times about the upright: where a point of a part (lx, lz from its middle) comes to lie */
+  const rot = (q, lx, lz) => q === 1 ? [lz, -lx] : q === 2 ? [-lx, -lz] : q === 3 ? [-lz, lx] : [lx, lz], tp = (c, q, lx, y, lz) => { const [dx, dz] = rot(q, lx, lz); return [c[0] + dx, y, c[1] + dz]; };
+  /* the bare end of a wire, from a to b (copper; tinned where it is soldered) */
+  const cu = (a, b, g, tin) => { const ax = Math.abs(a[0] - b[0]) > .01 ? "x" : Math.abs(a[1] - b[1]) > .01 ? "y" : "z", m = cy(AWG[g][3] / 2, LEN([a, b]), MET(tin ? 0xc9ced4 : 0xb87333), ax, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 8);
+    G.add(info(m, tin ? "Tinned end of the wire, soldered" : "Bare end of the wire", [tin ? "stripped 4 mm, tinned and soldered on" : "the insulation is stripped off the last 12 mm for a wire nut, the last 6 mm for a screw terminal; a stranded end is twisted tight, with no strand left outside", "at a wire nut 3 mm of copper are left showing here so that the stripped end can be seen: in real life push the insulation right up to the nut"], "Connector", "bare end")); return m; };
+  /* ---------- a twist-on wire nut standing upright, its open end down at y = 12; each wire comes to its own place under it along the table and turns up into it ---------- */
+  const NB = 12, nut = (c, col, big, title, lines) => { const n = new THREE.Group(), r0 = big ? 7.2 : 6.2, h = big ? 27 : 23; const k = mesh(new THREE.CylinderGeometry((big ? 4 : 3.4) * MM, r0 * MM, h * MM, 16), M(col, { roughness: .55 })); n.add(at(k, 0, (NB + h / 2) * MM, 0));
+    const sk = mesh(new THREE.CylinderGeometry(r0 * MM, (r0 + .5) * MM, 3 * MM, 16, 1, true), M(col, { roughness: .55, side: THREE.DoubleSide })); n.add(at(sk, 0, (NB - 1.5) * MM, 0)); at(n, c[0] * MM, 0, c[1] * MM); G.add(info(n, title, lines, "Connector", "wire nut")); return c; };
+  /* the end of a wire in a nut: k names its place under the nut ("+x" "-x" "+z" "-z": 1.7 mm that way from the middle; 0: the middle). Returns the point where its insulation ends, 3 mm under the nut's skirt:
+     that much copper shows (so that the stripped end can be seen), the rest of the bare end is up inside the nut */
+  const nutEnd = (c, k, g) => { const x = c[0] + (k === "+x" ? 1.7 : k === "-x" ? -1.7 : 0), z = c[1] + (k === "+z" ? 1.7 : k === "-z" ? -1.7 : 0); cu([x, NB - 6, z], [x, NB + 7.5, z], g); return [x, NB - 6, z]; };
+  /* ---------- a screw terminal: T = { p: the point on the block's face where the wire goes in, out: the way it leaves [dx, dz] }. lead(): the bare end in the block, then d mm straight out, then down onto the table ---------- */
+  const lead = (T, g, d = 9, y) => { const s = [T.p[0] + T.out[0] * 2, T.p[1], T.p[2] + T.out[1] * 2], e = [T.p[0] + T.out[0] * d, T.p[1], T.p[2] + T.out[1] * d]; cu([T.p[0] - T.out[0] * 2.2, T.p[1], T.p[2] - T.out[1] * 2.2], s, g); return [s, e, [e[0], y == null ? yT(g) : y, e[2]]]; };
+  /* ---------- the inline blade-fuse holder: body 40 x 21 x 12 mm along its own x, a smoke cap over the fuse; its two 12 AWG leads leave its ends 6 mm above the table ---------- */
+  const fuseHolder = (c, q, amps, what, lines) => { const f = new THREE.Group(), b1 = bx(8.5, 8, 9, 0x23262b, -24.25, 6, 0), b2 = bx(8.5, 8, 9, 0x23262b, 24.25, 6, 0); b1.userData.rwTerm = b2.userData.rwTerm = "fuse holder lead"; f.add(bx(40, 11, 21, 0x23262b, 0, 5.5, 0), b1, b2); f.add(bx(27, 13, 22.4, new THREE.MeshStandardMaterial({ color: 0x3a3f46, transparent: true, opacity: .55, roughness: .4 }), 0, 13.5, 0));
+    at(f, c[0] * MM, 0, c[1] * MM); f.rotation.y = q * HP; G.add(info(f, "Inline blade-fuse holder (" + what + ")", lines.concat(["its own two 12 AWG leads, each cut to 45 mm here and stripped 12 mm", "body about 40 × 21 × 12 mm; the cap snaps over the fuse"]), "Buy · fuse holder", false));
+    const fu = new THREE.Group(); fu.add(bx(19.1, 12, 5.1, 0xc9a46a, 0, 13, 0)); at(fu, c[0] * MM, 0, c[1] * MM); fu.rotation.y = q * HP; G.add(info(fu, "Blade fuse, " + amps + " A (ATC / ATO" + (amps === 5 ? ", tan" : "") + ")", ["in the fuse holder (" + what + ")", "19.1 × 5.1 mm, 18.5 mm tall"], "Buy · fuse", false));
+    return { a: tp(c, q, -28.5, 6, 0), b: tp(c, q, 28.5, 6, 0), out: rot(q, 1, 0) }; };
+  /* ---------- 2-channel relay board, 50.5 x 38.5 x 18.5 mm: the two screw-terminal blocks on one long edge (its own +z), the header pins on the other. K1's block: NO, COM, NC from the board's corner inward; K2's the same again ---------- */
+  const relay2 = (c, q, ...lines) => { const rel = new THREE.Group(), RY = 3;
+    rel.add(bx(15, 1.5, 15, 0xf4f4f0, -14, .75, 0), bx(15, 1.5, 15, 0xf4f4f0, 14, .75, 0));   /* (two pads of double-sided foam tape) */
+    rel.add(bx(50.5, 1.6, 38.5, 0x10233f, 0, RY + .8, 0));
+    for (const sx of [-1, 1]) { rel.add(bx(15.5, 15.3, 19, 0x1e63c4, sx * 9, RY + 1.6 + 7.65, 1.3), bx(15.24, 10, 7.6, 0x2a6fd0, sx * 8.5, RY + 1.6 + 5, 15.4), bx(4, 2.5, 6.5, 0x111111, sx * 9, RY + 2.85, -11.5), bx(2, 1, 1.2, 0xd32f2f, sx * 9 - 6, RY + 2.1, -11.5));
+      for (let k = -1; k <= 1; k++) rel.add(cy(1.5, .6, MET(0xc9ced4), "y", sx * 8.5 + k * 5.08, RY + 11.9, 15.4, 10)); }
+    for (let i = 0; i < 4; i++) rel.add(bx(.64, 8.5, .64, MET(0xd8b24a), -11.43 + 2.54 * i, RY + 1.6 + 4.25, -17)); rel.add(bx(10.2, 2.5, 2.5, 0x111111, -7.62, RY + 2.85, -17));
+    for (let i = 0; i < 3; i++) rel.add(bx(.64, 8.5, .64, MET(0xd8b24a), 5.08 + 2.54 * i, RY + 1.6 + 4.25, -17)); rel.add(bx(7.6, 2.5, 2.5, 0x111111, 7.62, RY + 2.85, -17), bx(5, 6, 2.4, 0xf2c200, 6.35, RY + 7.6, -17));
+    rel.add(bx(2, 1, 1.2, 0x2e7d32, 20, RY + 2.1, -13)); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) rel.add(cy(1.55, .2, 0x0a0a0a, "y", sx * 22.5, RY + 1.65, sz * 16.5, 10));
+    at(rel, c[0] * MM, 0, c[1] * MM); rel.rotation.y = q * HP; { const p = CAT.RELAY2; G.add(pinfo(rel, p[0], [...lines, p[2][0]], p[3], p[1])); }
+    const T = { out: rot(q, 0, 1), pinY: RY + 4.1 }; [["1", -1], ["2", 1]].forEach(([k, sx]) => ["no", "com", "nc"].forEach((n, i) => { T[n + k] = { p: tp(c, q, sx * 8.5 + (i - 1) * 5.08, RY + 5, 19.2), out: T.out }; }));
+    ["gnd", "in1", "in2", "vcc"].forEach((n, i) => { T[n] = tp(c, q, -11.43 + 2.54 * i, 0, -17); }); T.gnd3 = tp(c, q, 10.16, 0, -17); return T; };
+  /* ---------- XL4015 buck converter, 54 x 23 x 18 mm: solder pads at its four corners (IN at its own +x end, OUT at the other) ---------- */
+  const buck = (c, q, ...lines) => { const bk = new THREE.Group(), BY = 2.5, T = {};
+    bk.add(bx(14, 1.5, 14, 0xf4f4f0, -15, .75, 0), bx(14, 1.5, 14, 0xf4f4f0, 15, .75, 0)); bk.add(bx(54, 1.6, 23, 0x1e4fa3, 0, BY + .8, 0));
+    bk.add(bx(12.5, 7, 12.5, 0x2b2d30, -9, BY + 5.1, -1), bx(10, 4.5, 9, 0x1a1a1a, 5, BY + 3.85, -3), bx(6, 2.4, 4.5, 0x1a1a1a, 5, BY + 2.8, 6.5), bx(9.5, 10, 4.8, 0x1565c0, -9, BY + 6.6, 8.6), cy(1.2, 1.5, MET(0xd8b24a), "y", -5.5, BY + 12.2, 8.6, 8));
+    bk.add(cy(4, 10.5, MET(0xb9bec5), "y", 19, BY + 6.85, 0, 16), cy(4, 10.5, MET(0xb9bec5), "y", -21, BY + 6.85, 0, 16)); for (const [sx, sz] of [[-1, -1], [1, 1]]) bk.add(cy(1.5, .2, 0x0a0a0a, "y", sx * 14, BY + 1.65, sz * 8.5, 10));
+    for (const [k, sx, sz] of [["outP", -1, 1], ["outN", -1, -1], ["inP", 1, 1], ["inN", 1, -1]]) { bk.add(bx(3.5, .25, 4.5, MET(0xd8b24a), sx * 24.6, BY + 1.7, sz * 8.2)); bk.add(at(mesh(new THREE.SphereGeometry(1.7 * MM, 8, 6), MET(0xc9ced4)), sx * 24.6 * MM, (BY + 2.3) * MM, sz * 8.2 * MM)); T[k] = tp(c, q, sx * 24.6, BY + 2.6, sz * 8.2); }
+    at(bk, c[0] * MM, 0, c[1] * MM); bk.rotation.y = q * HP; G.add(lab(bk, "BUCK5", ...lines)); T.inOut = rot(q, 1, 0); T.outOut = rot(q, -1, 0); return T; };
+  /* a wire soldered on a pad of the buck converter: it comes in level, d mm above the board's end, and its tinned end lies on the pad. Returns the path from the pad outward: [on the pad, clear of the board, down on the table] */
+  const pad = (p, out, g, d = 6) => { const a = [p[0], p[1], p[2]], s = [p[0] + out[0] * 1.2, p[1], p[2] + out[1] * 1.2], e = [p[0] + out[0] * d, p[1], p[2] + out[1] * d]; cu([p[0] - out[0] * 1.5, p[1], p[2] - out[1] * 1.5], s, g, true); return [s, e, [e[0], yT(g), e[2]]]; };
+  /* ---------- Arduino Nano, 45 x 18 mm, UPSIDE DOWN: its soldered header pins point up and take the jumper sockets. USB end toward its own -x ---------- */
+  const ROWB = ["D12", "D11", "D10", "D9", "D8", "D7", "D6", "D5", "D4", "D3", "D2", "GND", "RST", "RX0", "TX1"], ROWA = ["D13", "3V3", "REF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "5V", "RST2", "GNDA", "VIN"];
+  const nano = (c, q, ...lines) => { const na = new THREE.Group(), PY = 8.5, PIN = { y: PY + 4.1 };
+    na.add(bx(45, 1.6, 18, 0x0d47a1, 0, PY + .8, 0), bx(9.2, 3.9, 7.6, MET(0xbfc5cb), -18.6, PY - 1.95, 0), bx(7, 1, 7, 0x111111, 2, PY - .5, 0), bx(5.1, 2.5, 7.6, 0x111111, 19, PY - 1.25, 0), bx(6.5, 1.6, 3.5, 0x111111, -6, PY + 2.4, 0), bx(3.2, 1.2, 1.6, 0x8a8f96, 8, PY + 2.2, 0));
+    for (const sx of [-1, 1]) for (const sz of [-1, 0, 1]) na.add(bx(.64, 6, .64, MET(0xd8b24a), 19 + sx * 1.27, PY - 5.5, sz * 2.54)); na.add(bx(12, 4.6, 9, 0xf4f4f0, -17.5, 2.3, 0));   /* (a folded pad of double-sided foam tape under the USB socket) */
+    for (const [row, sz] of [[ROWB, 1], [ROWA, -1]]) { na.add(bx(38.1, 2.5, 2.5, 0x111111, 0, PY + 2.85, sz * 7.62)); row.forEach((n, i) => { const x = -17.78 + 2.54 * i; na.add(bx(.64, 6, .64, MET(0xd8b24a), x, PY + 7.1, sz * 7.62)); PIN[n] = tp(c, q, x, 0, sz * 7.62); }); }
+    at(na, c[0] * MM, 0, c[1] * MM); na.rotation.y = q * HP; G.add(lab(na, "NANO", ...lines, "it lies UPSIDE DOWN: its header pins are soldered on pointing down, so turned over they point up and take the jumper sockets. It rests on its 6-pin programming header and on a folded pad of double-sided foam tape under the USB socket; the pin names are printed on this side too")); return PIN; };
+  /* ---------- PWM DC motor speed controller, 12-40 V 10 A (the RioRand board of the Buy list): 60 x 55 mm, 27 mm tall without its knob. Four screw terminals in one block on its own +z edge:
+        POWER +, POWER -, MOTOR +, MOTOR - (as printed on the back of the board); the knob on a potentiometer at the other edge ---------- */
+  const pwm = (c, q, ...lines) => { const b = new THREE.Group(), BY = 3, T = { out: rot(q, 0, 1) };
+    b.add(bx(16, 1.5, 16, 0xf4f4f0, -17, .75, 0), bx(16, 1.5, 16, 0xf4f4f0, 17, .75, 0)); b.add(bx(60, 1.6, 55, 0x1b5e20, 0, BY + .8, 0));
+    b.add(bx(20.3, 10, 8, 0x2a6fd0, 0, BY + 1.6 + 5, 23.5)); for (let i = 0; i < 4; i++) b.add(cy(1.6, .6, MET(0xc9ced4), "y", -7.62 + 5.08 * i, BY + 11.9, 23.5, 10));
+    b.add(bx(24, 16, 10, MET(0x9aa3ad), -14, BY + 9.6, 6), bx(10, 15, 4.5, 0x1a1a1a, -14, BY + 9.1, 13));   /* (the heat sink and the transistor on it) */
+    b.add(cy(5, 12.5, 0x1f2d5a, "y", 15, BY + 7.85, 8, 16), cy(4, 11, 0x1f2d5a, "y", 3, BY + 7.1, 6, 16), bx(7, 4, 20, 0xe8e2c8, 22, BY + 3.6, -6), bx(8, 3, 6, 0x111111, 6, BY + 3.1, -8));
+    b.add(bx(17, 9.5, 12, 0x2f6fb0, 0, BY + 6.35, -20), cy(3, 9, MET(0xc9ced4), "y", 0, BY + 15.6, -20, 12), cy(7.5, 14, 0x1b1b1b, "y", 0, BY + 27, -20, 20), bx(1, 14.2, 1.4, 0xf2f2ee, 0, BY + 27, -13.2));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add(cy(1.6, .2, 0x0a0a0a, "y", sx * 26.5, BY + 1.65, sz * 24, 10));
+    at(b, c[0] * MM, 0, c[1] * MM); b.rotation.y = q * HP; G.add(lab(b, "PWM", ...lines));
+    ["pP", "pN", "mP", "mN"].forEach((n, i) => { T[n] = { p: tp(c, q, -7.62 + 5.08 * i, BY + 5, 27.5), out: T.out }; }); return T; };
+  /* a jumper socket standing on a header pin: 2.5 x 2.5 x 14 mm; returns the point where its wire leaves it (its top) */
+  const sock = (p, baseY, ...lines) => { const o = bx(2.5, 14, 2.5, 0x16181b, p[0], baseY + 7, p[2]); G.add(info(o, "Jumper socket (Dupont, 2.54 mm)", lines, "Buy · jumper wires", "jumper socket")); return [p[0], baseY + 14, p[2]]; };
+  /* a jumper wire is 200 mm long with its two sockets: 172 mm of wire between them. Cut in two it gives two ends of 86 mm; with one socket cut off, an end of up to 186 mm */
+  const jend = L => L <= 86 ? "half a jumper wire (" + Math.round(L) + " mm of it)" : "a jumper wire with one socket cut off, shortened to " + Math.round(L) + " mm";
+  /* a whole jumper wire from the top of one socket to the top of another: up, across (first along z, then along x) and down, as high as its 172 mm of wire make it stand */
+  const arch = (a, b, L = 172) => { const yk = (L + a[1] + b[1] - Math.abs(a[0] - b[0]) - Math.abs(a[2] - b[2])) / 2; return O(a, "y", yk, "z", b[2], "x", b[0], "y", b[1]); };
+  /* heat-shrink tube over a solder joint: on a tag (the wire soldered along the tag), or in line where a hook-up wire goes over into a jumper wire (the two bare ends twisted, soldered, the tube shrunk over them) */
+  const shrink = (p, ax, len, r, title, ...lines) => { const m = cy(r, len, 0x111111, ax, p[0], p[1], p[2], 10); G.add(info(m, title || "Heat-shrink tube over a solder joint", lines.concat(["from your own stock, like the wire"]), "Connector", "soldered joint")); return m; };
+  const splice = (p, ax, n, ...lines) => shrink(p, ax, 16, n > 2 ? 2.4 : 1.8, "Soldered joint under heat-shrink tube (" + (n > 2 ? "three wires" : "wire to jumper wire") + ")", "strip each end 8 mm, slide the tube on one wire first, twist the bare ends together, solder, then shrink the tube over the joint", ...lines);
+  /* a small brass solder tag where a motor's terminal is only a point in the model */
+  const tagM = (p, ax, len = 5) => { const m = ax === "y" ? bx(.5, len, 2.8, MET(0xd8b24a), p[0], p[1], p[2]) : ax === "z" ? bx(2.8, .5, len, MET(0xd8b24a), p[0], p[1], p[2]) : bx(len, .5, 2.8, MET(0xd8b24a), p[0], p[1], p[2]); m.userData.rwTerm = "solder tag"; m.userData.noPart = true; G.add(m); return m; };
+  /* a self-adhesive cable clip: its base stuck down, w mm wide inside and h mm tall inside. along: "x" or "z", the way the wires in it run. on: what it is stuck to. up = -1: hanging under something */
+  const clip = (x, y, z, along, w, on = "the table", h = 2.6, up = 1) => { const c = new THREE.Group(); c.add(bx(w + 6, .8, 8, 0xe9e9e4, 0, up * .4, 0), bx(1, h, 8, 0xe9e9e4, -w / 2 - .9, up * (.8 + h / 2), 0), bx(1, h, 8, 0xe9e9e4, w / 2 + .9, up * (.8 + h / 2), 0), bx(w + 2.8, .8, 8, 0xe9e9e4, 0, up * (1.2 + h), 0)); at(c, x * MM, y * MM, z * MM); if (along === "x") c.rotation.y = HP; G.add(info(c, "Self-adhesive cable clip", ["holds the wires flat and straight on " + on, "from your own stock"], "Connector", false)); return c; };
+  /* a cable tie round an upright post (its middle cx, cz; wx by wz mm), over the wires on one face ("+x" "-x" "+z" "-z"), which stand `off` mm proud of it */
+  const tie = (cx, cz, wx, wz, y, face, off) => { const t = new THREE.Group(), e = { "+x": [off, 0, 0, 0], "-x": [0, off, 0, 0], "+z": [0, 0, off, 0], "-z": [0, 0, 0, off] }[face], x1 = wx / 2 + .6 + e[0], x0 = -wx / 2 - .6 - e[1], z1 = wz / 2 + .6 + e[2], z0 = -wz / 2 - .6 - e[3];
+    t.add(bx(x1 - x0 + 1.2, 2.6, 1.2, 0x111111, (x0 + x1) / 2, 0, z1), bx(x1 - x0 + 1.2, 2.6, 1.2, 0x111111, (x0 + x1) / 2, 0, z0), bx(1.2, 2.6, z1 - z0 + 1.2, 0x111111, x1, 0, (z0 + z1) / 2), bx(1.2, 2.6, z1 - z0 + 1.2, 0x111111, x0, 0, (z0 + z1) / 2));
+    t.add(face[1] === "x" ? bx(4.4, 4, 4.6, 0x111111, face[0] === "+" ? x1 + 2 : x0 - 2, 0, z0 + 4) : bx(4.6, 4, 4.4, 0x111111, x0 + 4, 0, face[0] === "+" ? z1 + 2 : z0 - 2));
+    at(t, cx * MM, y * MM, cz * MM); G.add(info(t, "Cable tie", ["round the post, over the wires on its face; pull it snug, not tight", "from your own stock"], "Connector", false)); return t; };
+  return { G, P, bx, cy, AWG, yT, LEN, O, W, F, info, rot, tp, cu, NB, nut, nutEnd, lead, fuseHolder, relay2, buck, pad, nano, pwm, sock, jend, arch, shrink, splice, tagM, clip, tie, wires, feed,
+    done: (nm, more) => Object.assign({ wires, feed, comps: {}, after: null, nm, G }, more || {}) };
+}
+/* an old part of the schematic wiring that is no longer drawn: it stays where it is in the scene (its keep-clear zone is one of those the scenery round the table was scattered past, and taking it away would
+   re-deal trees and houses all over the map), but nothing of it is shown, counted or picked */
+function rwGhost(o) { const gh = new THREE.Group(); gh.visible = false; gh.userData.variant = true; for (const c of o.children.slice()) gh.add(c); o.add(gh); o.traverse(q => { if (q.userData && q.userData.info) { const i = INFOS.indexOf(q); if (i >= 0) INFOS.splice(i, 1); delete q.userData.info; } }); { const i = FEEDT.indexOf(o); if (i >= 0) FEEDT.splice(i, 1); } return o; }
+
+/* THE SLIDING BRIDGE (round 110). Arduino Nano + 2-channel relay board on the table on the belt side (-z), between the entry-end post and the motor's post; the bus is on the other side of the road, so its two
+   branch wires come across under the entry road. Relay 1 and relay 2 reverse the motor (both NO on +12 V, both NC on ground, each COM to one motor lead: both off = the motor is shorted and brakes).
+   Six wires leave the relay board's terminals side by side; each flies level for a different length before it drops onto the table (9, 15, 21 or 27 mm), so the ones that have to cross pass UNDER the
+   level part of the others and nothing touches: NO1 and NO2 go north to the "+12 V" nut, NC1 and NC2 south to the "GND" nut, COM1 and COM2 straight on to the motor's post.
+   The four wires of the two limit switches come down their posts on the far side, cross under the bridge and reach the Nano from the north in the order of its pins:
+   D3 (the switch at the far end), D2 (the switch at the entry end), and the two COM wires, which meet in one joint on the Nano's GND pin.
+   H: { motor: [tag0, tag1], sw1: { no, com }, sw2: { no, com } } in mm. */
+function bridgeReal(g, H) {
+  const K = rwKit(g), { O, W, F, yT, nut, nutEnd, lead, sock, arch, splice, shrink, clip, tie, cu, LEN, jend } = K, T18 = yT(18), T22 = yT(22), TJ = yT("J");
+  const NA = [252, -492.38], RL = [330, -500], PN = [292, -450], GN = [380, -550];
+  const pin = K.nano(NA, 0, "here: it reverses the sliding bridge. Its program is sliding_bridge.ino (the button “Arduino code” saves it)", "VIN ← +12 V, GND (next to VIN) ← ground, 5V → relay VCC, D4 → relay IN1, D5 → relay IN2, D2 ← the limit switch at the entry end, D3 ← the limit switch at the far end, GND (next to D2) ← the two switches' COM wires");
+  const rl = K.relay2(RL, 1, "here: relays K1 and K2 reverse the sliding bridge's gearmotor", "drawn at its real size, 50.5 × 38.5 × 18.5 mm, on two pads of double-sided foam tape; its two blue terminal blocks face the motor's post",
+    "both NO terminals on +12 V, both NC terminals on ground, COM of K1 and COM of K2 to the motor's two leads: one relay on = the deck runs one way, the other on = the other way, both off = the motor is shorted and brakes",
+    "header pins: VCC from the Nano's 5V pin, IN1 from D4, IN2 from D5 (LOW = relay on); ground comes in on the GND pin of the 3-pin header beside the yellow jumper cap, which stays on");
+  nut(PN, 0xd32f2f, false, "Wire nut “+12 V” (twist-on connector)", ["four wires, one from each side: the white 18 AWG branch from the bus, the two white 18 AWG wires to the relays' NO terminals and the red 22 AWG wire to the Nano's VIN", "strip each 12 mm, hold the ends level (the thin wire 1 to 2 mm ahead), twist the nut on clockwise until the wires turn with it, then pull on each wire", "a yellow or red nut whose box lists three 18 AWG with one 22 AWG"]);
+  nut(GN, 0xf2c200, false, "Wire nut “GND” (twist-on connector)", ["four wires, one from each side: the black 18 AWG branch from the bus, the two black 18 AWG wires from the relays' NC terminals and the black 22 AWG wire to the boards' ground", "a yellow or red nut whose box lists three 18 AWG with one 22 AWG"]);
+  /* ---------- 1. the two branch wires from the bus (it runs on the far side of the road): across under the entry road, 16 mm apart, down the west side of the boards ---------- */
+  { const e = nutEnd(PN, "-z", 18); F(O([-40, T18, 800], "x", 196, "z", -530, "x", e[0], "z", e[2], "y", e[1]), 18, WC.pos, "+12 V branch", "wire nut on the white bus wire → wire nut “+12 V”", ["flat on the table, across under the entry road, then round the Nano's south side and up between the Nano and the relay board: a cable clip every 250 mm"]);
+    const n = nutEnd(GN, "+x", 18); F(O([-70, T18, 782], "x", 180, "z", -575, "x", 392, "z", n[2], "x", n[0], "y", n[1]), 18, WC.neg, "GND branch", "wire nut on the black bus wire → wire nut “GND”", ["beside the +12 V branch all the way across; at the boards it passes south of everything to the ground nut"]);
+    for (const z of [640, 400, 150, -100, -350]) clip(188, 0, z, "z", 20.5); clip(60, 0, 791, "x", 22); }
+  /* ---------- 2. the relay board's six terminals ---------- */
+  { let e = nutEnd(PN, "+x", 18); W([...lead(rl.no1, 18, 9), ...O([358.2, T18, rl.no1.p[2]], "z", e[2], "x", e[0], "y", e[1]).slice(1)], 18, WC.pos, "+12 V to relay K1", "wire nut “+12 V” → relay K1, terminal NO", ["its bare end, twisted tight, goes 6 mm into the terminal from the side, under the screw"]);
+    e = nutEnd(PN, "+z", 18); W([...lead(rl.no2, 18, 21), ...O([370.2, T18, rl.no2.p[2]], "z", -438, "x", e[0], "z", e[2], "y", e[1]).slice(1)], 18, WC.pos, "+12 V to relay K2", "wire nut “+12 V” → relay K2, terminal NO", ["on its way north it passes under the level part of K1's COM wire"]);
+    e = nutEnd(GN, "+z", 18); W([...lead(rl.nc1, 18, 15), ...O([364.2, T18, rl.nc1.p[2]], "z", -540, "x", e[0], "z", e[2], "y", e[1]).slice(1)], 18, WC.neg, "Ground to relay K1 (brake)", "relay K1, terminal NC → wire nut “GND”", ["on its way south it passes under the level parts of K2's NO and COM wires"]);
+    e = nutEnd(GN, "-x", 18); W([...lead(rl.nc2, 18, 9), ...O([358.2, T18, rl.nc2.p[2]], "z", e[2], "x", e[0], "y", e[1]).slice(1)], 18, WC.neg, "Ground to relay K2 (brake)", "relay K2, terminal NC → wire nut “GND”"); }
+  /* ---------- 3. the motor's two leads: east along the table, over the foot plate of the motor's post, up the post's outer face, out under the motor's shelf, round its edge and back along its top to the two solder tags ---------- */
+  { const tg = [H.motor[1], H.motor[0]], PZ = -322, SH = [366, 378, -424];   /* (the post's outer face; the shelf's underside, top and outer edge) */
+    [[rl.com1, 559.5, "A", WC.pos, 0], [rl.com2, 565.5, "B", WC.neg, 1]].forEach(([t, x, nm, col, k]) => { const m = tg[k], yu = SH[0] - T18 - .05 - k * 0, zf = PZ - T18 - .05, zo = SH[2] - T18 - .05, yt = SH[1] + T18 + .05;
+      K.tagM([m[0], m[1], m[2] - 3], "z", 6); const xs = m[0] + (k ? 1.6 : -1.6);
+      W([...lead(t, 18, 27), ...O([t.p[0] + 27, T18, t.p[2]], "x", x, "z", -359 - T18 - .05, "y", 20 + T18 + .05, "z", zf, "y", yu, "z", zo, "y", yt, "z", -392 - k * 0, "x", xs, "y", m[1], "z", m[2] - 1).slice(1)], 18, col, "Motor lead " + nm, "relay K" + (k + 1) + ", terminal COM → one of the gearmotor's two solder tags (soldered, heat-shrink tube over the joint)", ["if the deck runs AWAY from the entry end when relay 1 is on, swap the two leads at the motor"]);
+      shrink([xs, m[1], m[2] - 6], "z", 10, 2.1, null, "the lead is soldered along the motor's tag; the tube keeps the two tags from touching anything"); });
+    for (const y of [90, 200, 320]) tie(562.5, -303.5, 37.5, 37, y, "-z", 2.2); clip(562.5, 366, -380, "z", 8.4, "the underside of the motor's shelf", 2.6, -1); clip(562.5, 378, -405, "z", 8.4, "the motor's shelf"); for (const x of [420, 500]) clip(x, 0, -500, "x", 19.5); }
+  /* ---------- 4. the Nano's power: a thin wire from each nut, joined to half a jumper wire ---------- */
+  { let t = sock(pin.VIN, pin.y, "on the Nano's VIN pin: +12 V in"), a = [283, T22, -450], e = nutEnd(PN, "-x", 22);
+    W(O([e[0], e[1], e[2]], "y", T22, "x", 283, "z", -506, "x", 279), 22, WC.red, "+12 V to the Nano, from the nut", "wire nut “+12 V” → the soldered joint with the Nano's VIN jumper wire");
+    let pts = O([275, TJ, -506], "x", t[0], "y", 30, "z", t[2], "y", t[1]); W(pts, "J", WC.red, "+12 V to the Nano", "the joint → Nano VIN: " + jend(LEN(pts) + 4) + ", its socket on the Nano's pin, its cut end soldered to the red 22 AWG wire"); splice([277, 1.9, -506], "x", 2, "the red 22 AWG wire from the “+12 V” nut and the VIN jumper wire");
+    /* ground: the thin wire from the GND nut, the jumper wire to the Nano's GND pin next to VIN and the jumper wire to the relay board's GND pin meet in one joint west of the relay board */
+    e = nutEnd(GN, "-z", 22); W(O([e[0], e[1], e[2]], "y", T22, "z", -562, "x", 302.1, "z", -535), 22, WC.neg, "Ground to the boards, from the nut", "wire nut “GND” → the three-wire joint west of the relay board");
+    t = sock(pin.GNDA, pin.y, "on the Nano's GND pin next to VIN: ground in"); pts = O([301, TJ, -521], "z", -512, "y", 33, "x", t[0], "z", t[2], "y", t[1]); W(pts, "J", WC.neg, "Ground to the Nano", "the three-wire joint → Nano GND (the pin next to VIN): " + jend(LEN(pts) + 4) + "; it passes over the +12 V branch 30 mm up");
+    t = sock(rl.gnd3, rl.pinY, "on the GND pin of the relay board's 3-pin header (the one beside the yellow jumper cap): the board's ground"); pts = O([303.2, TJ, -521], "z", t[2], "y", 27, "x", t[0], "y", t[1]); W(pts, "J", WC.neg, "Ground to the relay board", "the three-wire joint → relay board GND: " + jend(LEN(pts) + 4));
+    splice([302.1, 2.5, -527], "z", 3, "the black 22 AWG wire from the “GND” nut and the two ground jumper wires (to the Nano and to the relay board)"); }
+  /* ---------- 5. three whole jumper wires between the Nano and the relay board's header ---------- */
+  for (const [a, b, col, nm, what] of [["D4", "in1", WC.green, "Relay 1 signal", "Nano D4 → relay board IN1 (LOW = relay 1 on)"], ["D5", "in2", WC.yellow, "Relay 2 signal", "Nano D5 → relay board IN2 (LOW = relay 2 on)"], ["5V", "vcc", WC.red, "+5 V to the relay board", "Nano 5V → relay board VCC"]]) {
+    const p = sock(pin[a], pin.y, "on the Nano's " + a + " pin"), q = sock(rl[b], rl.pinY, "on the relay board's " + b.toUpperCase() + " pin"); W(arch(p, q), "J", col, nm, what, ["a whole jumper wire, socket to socket: it stands up in an arch between the two boards"]); }
+  /* ---------- 6. the two limit switches. Each has its NO tag on a Nano input and its COM tag on ground (pressed = LOW) ---------- */
+  { const NZ = -484.76 + 6.26, XS = { no2: 256, no1: 259, com1: 262, com2: 265 }, PXe = 450, PXw = 1650;   /* (the Nano's north edge, clear of the board; the four lanes north of it; the faces of the two end posts the wires come down) */
+    /* the entry-end switch: NO tab on top, COM tag on its west side. Both wires lie on the bracket's strap to the end beam, step off its edge and go down the beam's and the post's face */
+    const s1 = H.sw1, s2 = H.sw2, yS = 438.5 + T22;
+    { const n = s1.no, c = s1.com, xn = n[0] - 4.2, yb = n[1] - 8.7;
+      const pN = O([n[0] + .8 + .5, n[1] - 1, n[2]], "y", yb + 1.9, "x", xn, "z", 266.3, "y", yS, "x", 456, "z", 280.5, "x", PXe + T22, "y", 20 + T22, "x", 486 + T22, "y", T22, "x", 488, "z", 205, "x", XS.no1, "z", -446);
+      shrink([n[0] + 1.6, n[1] - 4, n[2]], "y", 9, 2.6, null, "the blue wire is soldered along the switch's NO tab"); W(pN, 22, WC.blue, "Entry-end limit switch, signal", "limit switch NO tab (the one on top, nearer the lever's hinge side) → the joint with the Nano's D2 jumper wire", ["soldered to the tab, heat-shrink tube over the joint; on the strap of the switch's bracket, down the end post, under the bridge"]);
+      const pC = O([c[0] - 1, c[1] + 1.2, c[2]], "x", c[0] - 6.5, "y", yS, "x", 460, "z", 282.1, "x", PXe + T22, "y", 20 + T22, "x", 486 + T22, "y", T22, "x", 491, "z", 202, "x", XS.com1, "z", -430);
+      shrink([c[0] - 2.5, c[1] + 1, c[2]], "x", 9, 2.6, null, "the black wire is soldered along the switch's COM tag"); W(pC, 22, WC.neg, "Entry-end limit switch, ground", "limit switch COM tag (on its side) → the three-wire joint on the Nano's GND jumper wire");
+      for (const y of [90, 210, 330]) tie(431, 270, 38, 38, y, "+x", 1.8); clip(520, 438.5, 268.2, "x", 5.4, "the strap of the switch bracket"); }
+    /* the far-end switch, the other way round: its NO wire goes down the body's bridge-side face, its COM tag is on its east side */
+    { const n = s2.no, c = s2.com, xn = n[0] + 4.2, yb = n[1] - 8.7;
+      const pN = O([n[0] - .8 - .5, n[1] - 1, n[2]], "y", yb + 1.9, "z", 263.95, "y", yS, "x", 1534, "z", 273, "x", 1641, "z", 282.1, "x", PXw - T22, "y", 20 + T22, "x", 1614 - T22, "y", T22, "x", 1609.3, "z", 208, "x", 495, "z", 331, "x", XS.no2, "z", -462);
+      shrink([n[0] - 1.6, n[1] - 4, n[2]], "y", 9, 2.6, null, "the green wire is soldered along the switch's NO tab"); W(pN, 22, WC.green, "Far-end limit switch, signal", "limit switch NO tab → the joint with the Nano's D3 jumper wire", ["down the far end post, back under the whole bridge along the table, round the north side of the entry-end post's foot"]);
+      const pC = O([c[0] + 1, c[1] + 1.2, c[2]], "x", c[0] + 9.6, "y", yS, "x", 1645, "z", 280.5, "x", PXw - T22, "y", 20 + T22, "x", 1614 - T22, "y", T22, "x", 1612.3, "z", 199, "x", XS.com2, "z", -430);
+      shrink([c[0] + 2.5, c[1] + 1, c[2]], "x", 9, 2.6, null, "the black wire is soldered along the switch's COM tag"); W(pC, 22, WC.neg, "Far-end limit switch, ground", "limit switch COM tag → the three-wire joint on the Nano's GND jumper wire");
+      for (const y of [90, 210, 330]) tie(1669, 270, 38, 38, y, "-x", 1.8); clip(1590, 438.5, 275, "x", 5.4, "the strap of the switch bracket");
+      for (const x of [1400, 1150, 900, 650]) clip(x, 0, 203.5, "x", 11); }
+    /* the three jumper wires that come north off the Nano's pins D3, D2 and GND, and their joints */
+    for (const [a, x, zj, col, nm, what] of [["D3", XS.no2, -470, WC.green, "Far-end limit switch, signal, jumper wire", "the Nano's D3"], ["D2", XS.no1, -454, WC.blue, "Entry-end limit switch, signal, jumper wire", "the Nano's D2"]]) {
+      const t = sock(pin[a], pin.y, "on the Nano's " + a + " pin"), pts = O([x, TJ, zj - 4], "z", NZ, "x", t[0], "y", 30, "z", t[2], "y", t[1]); W(pts, "J", col, nm, "the joint → " + what + ": " + jend(LEN(pts) + 4) + ", its socket on the Nano's pin"); splice([x, 1.9, zj], "z", 2, "the 22 AWG wire from the switch and the jumper wire to " + what); }
+    { const t = sock(pin.GND, pin.y, "on the Nano's GND pin next to D2: the two limit switches' ground"), x = (XS.com1 + XS.com2) / 2, pts = O([x, TJ, -442], "z", NZ - 3, "x", t[0], "z", NZ, "y", 30, "z", t[2], "y", t[1]); W(pts, "J", WC.neg, "Limit switches' ground, jumper wire", "the three-wire joint → Nano GND (the pin next to D2): " + jend(LEN(pts) + 4)); splice([x, 2.5, -438], "z", 3, "the two black 22 AWG wires from the switches' COM tags and the jumper wire to the Nano's GND pin"); }
+    for (const z of [-250, 0]) clip(260.5, 0, z, "z", 11); }
+  return K.done("the sliding bridge");
+}
+
 function ferrisReal(g, par, H) {
   const P = (x, y, z) => new V3(x * MM, y * MM, z * MM), G = new THREE.Group(); par.add(G); FEEDT.push(G);
   const bx = (w, h, d, c, x, y, z) => at(box(w * MM, h * MM, d * MM, c), x * MM, y * MM, z * MM), cy = (r, h, c, ax, x, y, z, seg = 12) => at(cyl(r * MM, h * MM, c, ax, seg), x * MM, y * MM, z * MM);
@@ -12483,8 +12680,11 @@ function ferrisReal(g, par, H) {
   const yT = g_ => AWG[g_][0] / 2 + .05, wires = [], LEN = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); return L; };
   /* O(start, "x", 1840, "z", -470, ...): a path of straight runs, each along one axis to the value given ("p", [x, y, z]: straight to that point) */
   const O = (p, ...st) => { const out = [p.slice(0, 3)]; let q = p.slice(0, 3); for (let i = 0; i < st.length; i += 2) { q = st[i] === "p" ? st[i + 1].slice(0, 3) : q.map((v, k) => k === "xyz".indexOf(st[i]) ? st[i + 1] : v); out.push(q); } return out; };
-  const W = (pts, g_, color, title, what, more, ends) => { const w = { pts: pts.map(p => P(p[0], p[1], p[2])), r: AWG[g_][0] / 2 * MM, color, corner: AWG[g_][2] * MM, info: [title, [what, AWG[g_][1]].concat(more || [])], mm: pts }; w.ends = ends || {}; wires.push(w); return w; };
-  const info = (o, title, lines, kind) => pinfo(o, title, lines, null, kind);
+  const W = (pts, g_, color, title, what, more, ends) => { const w = { pts: pts.map(p => P(p[0], p[1], p[2])), r: AWG[g_][0] / 2 * MM, color, corner: AWG[g_][2] * MM, info: [title, [what, AWG[g_][1]].concat(more || [])], mm: pts, g: g_ }; w.ends = ends || {}; wires.push(w); return w; };
+  const info = (o, title, lines, kind) => { pinfo(o, title, lines, null, kind); if (/wire nut|socket|heat-shrink|plug joint|bare end|tinned end/i.test(title)) o.userData.rwTerm = title; return o; };
+  /* (round 110) the bare conductor: copper where a wire goes into a wire nut or a screw terminal, tinned where it is soldered on a pad. [x, y, z] to [x, y, z], along one axis */
+  const CUD = { 12: 2.05, 18: 1.02, 22: .64, J: .4, S: .45 }, cu = (a, b, g_, tin) => { const ax = Math.abs(a[0] - b[0]) > .01 ? "x" : Math.abs(a[1] - b[1]) > .01 ? "y" : "z";
+    G.add(info(cy(CUD[g_] / 2, LEN([a, b]), MET(tin ? 0xc9ced4 : 0xb87333), ax, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 8), tin ? "Tinned end of the wire, soldered on the pad" : "Bare end of the wire", [tin ? "stripped 4 mm, tinned, laid on the pad and soldered" : "the insulation is stripped off the last 12 mm for a wire nut, the last 6 mm for a screw terminal; twist the strands tight, with none left outside", "at a wire nut 3 mm of copper are left showing here so that the stripped end can be seen: in real life push the insulation right up to the nut"], "Connector")); };
   /* ---------- where things stand (mm) ---------- */
   const SL = .5246, LEGL = y => 1216.5 + SL * y, LEGR = y => 2248.5 - SL * y, ZO = -365.2, ZF = 365.2, LA = Math.atan(SL);   /* (the legs' centre lines, 38 mm square legs; ZO / ZF: a wire lying on the outer face of a drive-side / far-side leg) */
   const NP = [1712, -470], FH = [1776, -470], NF = [1840, -470], RL = [1800, -543.81], NN = [1840, -590], NA = [1700, -540], BK = [1700, -590], FPx = 1712, FNx = 1694;
@@ -12496,7 +12696,7 @@ function ferrisReal(g, par, H) {
   nut(NF, 0xf2c200, false, "Wire nut after the fuse (twist-on connector)", ["two wires: the other 12 AWG lead of the fuse holder and the white 18 AWG wire to the relay's NO terminal", "here because a 12 AWG lead does not go into the relay board's screw terminal (it takes 26 to 14 AWG)"]);
   nut(NN, 0xf2c200, false, "Wire nut “GND” (twist-on connector)", ["four 18 AWG wires, one from each side: the black branch from the bus, the motor's − lead, the wire from the relay's NC terminal and the black wire from the buck converter's IN− pad", "a yellow or red nut whose box lists four 18 AWG"]);
   /* ---------- the inline fuse holder: body 40 x 21 x 12 mm along x, a smoke cap over the fuse; its two 12 AWG leads leave its ends 6 mm above the table ---------- */
-  { const f = new THREE.Group(); f.add(bx(40, 11, 21, 0x23262b, 0, 5.5, 0), bx(8.5, 8, 9, 0x23262b, -24.25, 6, 0), bx(8.5, 8, 9, 0x23262b, 24.25, 6, 0)); f.add(bx(27, 13, 22.4, new THREE.MeshStandardMaterial({ color: 0x3a3f46, transparent: true, opacity: .55, roughness: .4 }), 0, 13.5, 0));
+  { const f = new THREE.Group(), b1 = bx(8.5, 8, 9, 0x23262b, -24.25, 6, 0), b2 = bx(8.5, 8, 9, 0x23262b, 24.25, 6, 0); b1.userData.rwTerm = b2.userData.rwTerm = "fuse holder lead"; f.add(bx(40, 11, 21, 0x23262b, 0, 5.5, 0), b1, b2); f.add(bx(27, 13, 22.4, new THREE.MeshStandardMaterial({ color: 0x3a3f46, transparent: true, opacity: .55, roughness: .4 }), 0, 13.5, 0));
     at(f, FH[0] * MM, 0, FH[1] * MM); G.add(info(f, "Inline blade-fuse holder (in the motor's + lead)", ["between the “+12 V” wire nut and the nut after the fuse, in one straight line, with a 5 A fuse: if the wheel is ever blocked the fuse goes, not the printed teeth", "its own two 12 AWG leads, each cut to 45 mm here and stripped 12 mm", "body about 40 × 21 × 12 mm; the cap snaps over the fuse"], "Buy · fuse holder"));
     const fu = new THREE.Group(); fu.add(bx(19.1, 12, 5.1, 0xc9a46a, 0, 13, 0)); at(fu, FH[0] * MM, 0, FH[1] * MM); G.add(info(fu, "Blade fuse, 5 A (ATC / ATO, tan)", ["in the fuse holder of the Ferris wheel's motor lead", "19.1 × 5.1 mm, 18.5 mm tall"], "Buy · fuse")); }
   /* ---------- 2-channel relay board, 50.5 x 38.5 x 18.5 mm: the two screw-terminal blocks on the edge toward the wheel (+z), the header pins on the far edge ---------- */
@@ -12531,7 +12731,7 @@ function ferrisReal(g, par, H) {
   /* a jumper socket standing on a pin: 2.5 x 2.5 x 14 mm; returns the point where its wire leaves it */
   const sock = (p, baseY, title, lines, kind = "Buy · jumper wires") => { const o = bx(2.5, 14, 2.5, 0x16181b, p[0], baseY + 7, p[2]); G.add(info(o, title, lines, kind)); return [p[0], baseY + 14, p[2]]; };
   const NBY = PY + 4.1, RBY = RY + 4.1, JT = "Jumper socket (Dupont, 2.54 mm)", T18 = yT(18), TS = yT("S"), T22 = yT(22);
-  const term = t => [[t[0] - 2.2, t[1], t[2]], "x", t[0] + 7, "y", T18];   /* out of a relay terminal: 2 mm inside the block, 7 mm straight out, then down onto the table */
+  const term = t => { cu([t[0] - 2.2, t[1], t[2]], [t[0] + 2, t[1], t[2]], 18); return [[t[0] + 2, t[1], t[2]], "x", t[0] + 7, "y", T18]; };   /* out of a relay terminal: the bare end in the block (round 110: drawn as copper; the insulation starts 2 mm outside), 7 mm straight out, then down onto the table */
   const shrink = (p, ax, len, r, lines) => G.add(info(cy(r, len, 0x111111, ax, p[0], p[1], p[2], 8), "Heat-shrink tube over a solder joint", lines.concat(["from your own stock, like the wire"]), "Connector"));
   /* a jumper wire is 200 mm long with its two sockets: 172 mm of wire between them. Cut in two it gives two ends of 86 mm; with one socket cut off, an end of up to 186 mm */
   const jend = L => L <= 86 ? "half a jumper wire (" + Math.round(L) + " mm of it)" : "a jumper wire with one socket cut off, shortened to " + Math.round(L) + " mm";
@@ -12622,6 +12822,14 @@ function ferrisReal(g, par, H) {
     for (const y of [150, 85, 38]) { tie(LEGL, y, -LA, 1.7, -1); tie(LEGR, y, LA, 1.4, 1); }
     for (const z of [420, 210, 0, -210, -400]) clip((FPx + FNx) / 2, 0, z, true, 20.4); for (const z of [300, 100, -100, -300, -480]) clip(1650, 0, z, true, 4.4);
     for (const x of [2100, 1900, 1780, 1500, 1350]) x > 1700 ? clip(x, 0, zF + 1.35, false, 4.4) : clip(x, 0, -588.7 - qD, false, 11.4);
+    /* (round 110) THE ENDS. A wire that goes up into a wire nut: its insulation ends 3 mm under the nut's skirt (so that the copper can be seen) and its last 12 mm are bare copper, up inside the nut.
+       A wire on a pad of the buck converter: its last 3 mm are bare and tinned, in the blob of solder on the pad (a jumper wire stands on the pad, a hook-up wire lies on it) */
+    { const NUTS = [NP, NF, NN], PADS = Object.values(bkT);
+      for (const w of wires.concat(feed)) { const mm = w.mm || w.pts; for (const e of [0, mm.length - 1]) { const p = mm[e], q = mm[e ? e - 1 : 1];
+          if (Math.abs(p[1] - (NB + 8)) < .01 && NUTS.some(c => Math.hypot(p[0] - c[0], p[2] - c[1]) < 3)) { p[1] = NB - 6; if (w.mm) w.pts[e].y = p[1] * MM; cu([p[0], NB - 6, p[2]], [p[0], NB + 7.5, p[2]], w.g); continue; }
+          const pd = PADS.find(c => Math.hypot(p[0] - c[0], p[2] - c[2]) < 3.2 && Math.abs(p[1] - c[1]) < 1); if (!pd || !w.mm) continue;
+          const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], L = Math.hypot(d[0], d[1], d[2]), u = d.map(v => v / L), k = Math.abs(u[1]) > .9 ? 2.5 : 2, a = [p[0] - u[0] * (Math.abs(u[1]) > .9 ? .3 : 2.5), p[1] - u[1] * .3, p[2] - u[2] * (Math.abs(u[1]) > .9 ? .3 : 2.5)];
+          p[0] += u[0] * k; p[1] += u[1] * k; p[2] += u[2] * k; w.pts[e].set(p[0] * MM, p[1] * MM, p[2] * MM); cu(a, p.slice(), w.g, true); } } }
     for (const f of feed) { f.mm = f.pts; f.pts = f.pts.map(p => P(p[0], p[1], p[2])); f.ends = {}; f.r = AWG[f.g][0] / 2 * MM; f.corner = AWG[f.g][2] * MM; }
     /* ---------- (for the wiring editor, wedit.js) the parts that may be moved on the table, each on a pivot of its own, and for every wire the part each of its ends belongs to and how many of its points
           are part of that end (they move with the part and cannot be dragged). A part takes with it everything that stands within its outline: a board takes the sockets on its pins ---------- */
