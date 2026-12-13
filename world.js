@@ -4187,23 +4187,25 @@ tag(PSU, "12V 20A power supply", 0, 1.4, 0);
 {
   const zl = k => PT.L.z + .2 + k * .075, spx = -20.3 + PDX;
   const cordPts = [new V3(OUT.x - .4, FLR + .38, OUT.z), new V3(OUT.x - .4, FLR + .8, OUT.z + .25), new V3(-22.1 + PDX, -2.6, TBL.z0 - .55), new V3(-21.8 + PDX, -.35, TBL.z0 - .17), new V3(-21.65 + PDX, .11, TBL.z0 - .1), new V3(-21.5 + PDX, .1, TBL.z0 + .35), new V3(-20.7 + PDX, .1, zl(1)), new V3(spx, .12, zl(1))];
-  const cinfo = ["AC power cord", ["120 V from the floor outlet to the power supply", "3 conductors: line, neutral, ground", "about 7.8 mm across (18 AWG, three cores)"]];
-  CORDS.push(wire(cordPts, WC.acJ, .026, { fixed: true, wide: true, corner: .3, info: cinfo }));
+  const CORDR = D2 ? 4.7 * MM : .026;
+  if (D2) { const q = (x, z) => new V3(-12.6 + PDX + x * MM, CORDR, -45.5 + PDZ + z * MM); cordPts[5].y = CORDR; cordPts.length = 6; cordPts.push(q(-1335, 10), q(-913.5, 10), q(-913.5, -45)); }   /* (mm from where the trunks start: along the table to in front of the supply, then a quarter turn to its strip; see powerReal) */
+  const cinfo = D2 ? ["AC power cord, 14/3, 6 ft (Gardner Bender PS615143)", ["120 V from the floor outlet to the power supply", "three 14 AWG conductors: line (black), neutral (white), ground (green)", "about 9.4 mm across; one end a moulded 3-prong plug, the other with its jacket stripped back and the three cores bared"]] : ["AC power cord", ["120 V from the floor outlet to the power supply", "3 conductors: line, neutral, ground", "about 7.8 mm across (18 AWG, three cores)"]];
+  CORDS.push(wire(cordPts, WC.acJ, CORDR, { fixed: true, wide: true, corner: .3, info: cinfo }));
   // the same cord for the tall mahogany table: over the moulded edge and down to an outlet in the room's floor
-  CORDS.push(wire([new V3(OUT.x - .4, -23.5 + .38, OUT.z - 1.3), new V3(OUT.x - .4, -22.2, OUT.z - 1.15), new V3(-22.05 + PDX, -12, TBL.z0 - 1.72), new V3(-21.85 + PDX, -1.6, TBL.z0 - 1.7), new V3(-21.75 + PDX, .17, TBL.z0 - 1.25), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, .026, { fixed: true, wide: true, corner: .45, info: cinfo }));
+  CORDS.push(wire([new V3(OUT.x - .4, -23.5 + .38, OUT.z - 1.3), new V3(OUT.x - .4, -22.2, OUT.z - 1.15), new V3(-22.05 + PDX, -12, TBL.z0 - 1.72), new V3(-21.85 + PDX, -1.6, TBL.z0 - 1.7), new V3(-21.75 + PDX, .17, TBL.z0 - 1.25), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, CORDR, { fixed: true, wide: true, corner: .45, info: cinfo }));
   CORDS[1].visible = false;
   // and for the same table at a normal height: over its slimmer edge and down to the outlet, half a unit out
-  CORDS.push(wire([new V3(OUT.x - .4, -5 + .38, OUT.z - .5), new V3(OUT.x - .4, -5 + .9, OUT.z - .4), new V3(-22.05 + PDX, -2.6, TBL.z0 - .74), new V3(-21.85 + PDX, -.6, TBL.z0 - .72), new V3(-21.75 + PDX, .15, TBL.z0 - .5), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, .026, { fixed: true, wide: true, corner: .3, info: cinfo }));
+  CORDS.push(wire([new V3(OUT.x - .4, -5 + .38, OUT.z - .5), new V3(OUT.x - .4, -5 + .9, OUT.z - .4), new V3(-22.05 + PDX, -2.6, TBL.z0 - .74), new V3(-21.85 + PDX, -.6, TBL.z0 - .72), new V3(-21.75 + PDX, .15, TBL.z0 - .5), new V3(-21.65 + PDX, .11, TBL.z0 - .1), ...cordPts.slice(5)], WC.acJ, CORDR, { fixed: true, wide: true, corner: .3, info: cinfo }));
   CORDS[2].visible = false;
   // each lead comes along the table in its own lane, rises in front of the terminal strip and drops onto its screw from above: nothing passes through the strip
-  [["L", WC.acL, "line"], ["N", WC.acN, "neutral"], ["G", WC.acG, "ground"]].forEach(([n, c, nm], k) => wire([new V3(spx - .05, .12, zl(1) + (k - 1) * .05), new V3(spx + .12, .12, zl(k)), new V3(PT[n].x, .12, zl(k)), ...psuDrop(PT[n]).reverse()], c, 1.15 * MM, { fixed: true, corner: .06, info: ["AC " + nm + " lead", ["from the power cord to the supply's " + n + " terminal", "one of the cord's three 18 AWG cores, about 2.3 mm across"]] }));
+  if (!D2) [["L", WC.acL, "line"], ["N", WC.acN, "neutral"], ["G", WC.acG, "ground"]].forEach(([n, c, nm], k) => wire([new V3(spx - .05, .12, zl(1) + (k - 1) * .05), new V3(spx + .12, .12, zl(k)), new V3(PT[n].x, .12, zl(k)), ...psuDrop(PT[n]).reverse()], c, 1.15 * MM, { fixed: true, corner: .06, info: ["AC " + nm + " lead", ["from the power cord to the supply's " + n + " terminal", "one of the cord's three 18 AWG cores, about 2.3 mm across"]] }));
 }
 const BZ = -45.5 + PDZ, DBx = -12.6 + PDX;
 const FUSE = at(new THREE.Group(), -15.6 + PDX, 0, BZ); scene.add(FUSE); FUSE.add(at(box(.7, .22, .3, 0xd32f2f), 0, .14, 0)); FUSE.add(at(box(.25, .08, .2, 0xf9a825), 0, .29, 0));
 const SW = at(new THREE.Group(), -14.2 + PDX, 0, BZ); scene.add(SW); SW.add(at(box(.6, .4, .45, 0x222222), 0, .2, 0)); { const rk = box(.3, .12, .2, 0xd32f2f); rk.rotation.z = .25; at(rk, 0, .45, 0); SW.add(rk); }
 const DB = at(new THREE.Group(), DBx, 0, BZ); scene.add(DB); DB.add(at(box(.7, .12, .6, 0x263238), 0, .06, 0)); DB.add(at(box(.6, .1, .14, MET(0xb87333)), 0, .17, .12)); DB.add(at(box(.6, .1, .14, MET(0xb87333)), 0, .17, -.12));
 DB.add(at(box(.2, .03, .1, 0xd32f2f), 0, .235, .12)); DB.add(at(box(.2, .03, .1, 0x111111), 0, .235, -.12));
-tag(FUSE, "20A inline fuse", 0, .7, 0); tag(SW, "main switch (a wall light switch will do)", 0, .95, 0); tag(DB, "where the trunks start: one large wire nut per pole (or bus bars)", 0, .7, .5);
+tag(FUSE, "20A inline fuse", 0, .7, 0); tag(SW, "main switch (a wall light switch will do)", 0, .95, 0); tag(DB, D2 ? "where the three trunks start: one large wire nut for each pole" : "where the trunks start: one large wire nut per pole (or bus bars)", 0, .7, .5);
 DB.keep = [.42, .36]; FUSE.keep = [.4, .2]; SW.keep = [.35, .28];
 /* the small map: the east trunk runs down the east edge as far as the pop-up wall; the west trunk runs between the second and third passes (Lower Wacker, the Ferris wheel);
    a third pair from the same block runs between the fourth and fifth passes (platforms, sliding bridge), and a branch off it goes round the north-west corner to the axes */
@@ -4232,6 +4234,13 @@ TRUNKS.forEach((tr, ti) => { for (const [o, c] of [[OFF, WC.pos], [-OFF, WC.neg]
     { const n = new THREE.Group(), k = new THREE.Mesh(new THREE.CylinderGeometry(3.4 * MM, 6.2 * MM, 23 * MM, 16), M(0xf2c200, { roughness: .55 })), sk = new THREE.Mesh(new THREE.CylinderGeometry(6.2 * MM, 6.7 * MM, 3 * MM, 16, 1, true), M(0xf2c200, { roughness: .55, side: THREE.DoubleSide })); n.add(at(k, 0, 23.5 * MM, 0), at(sk, 0, 10.5 * MM, 0)); at(n, e[0], 0, e[1]); PWR.add(n);
       pinfo(n, "Wire nut on the end of the bus wire (twist-on connector)", ["the 12 AWG bus wire ends here: strip its end 12 mm, turn it up and twist a small wire nut onto it, so that the live end can touch nothing", "a mechanism added later can be joined in under this nut"], .1, "Connector"); n.userData.rwTerm = "wire nut"; TRUNKW[TRUNKW.length - 1].endNut = n;
       const cu = at(cyl(1.025 * MM, 13.5 * MM, MET(0xb87333), "y", 8), e[0], 12.75 * MM, e[1]); pinfo(cu, "Bare end of the wire", ["the end of the 12 AWG bus wire, stripped 12 mm; it goes up into the wire nut"], null, "Connector"); cu.userData.rwTerm = "bare end"; PWR.add(cu); } } });
+if (D2) { /* (round 110, the wiring audit) THE MAIN MAP: the schematic supply, fuse, switch and distribution block are gone; the real parts are drawn in their places (powerReal). The four groups stay where
+     they are, empty but for their labels: their keep-clear patches are among those the scenery was scattered past */
+  for (const o of [PSU, FUSE, SW, DB]) for (const c of o.children.slice()) if (c.isMesh) o.remove(c);
+  const PG = at(new THREE.Group(), DBx, 0, BZ); scene.add(PG); PG.updateMatrixWorld(true); const mmT = k => [(TRUNKW[k].p[0][0] - DBx) / MM, (TRUNKW[k].p[0][1] - BZ) / MM];
+  const R = powerReal(PG, { psu: [(PSU.position.x - DBx) / MM, (PSU.position.z - BZ) / MM], Ep: mmT(0), En: mmT(1), Wp: mmT(2), Wn: mmT(3), Tp: mmT(4), Tn: mmT(5), tinfo: k => TRUNKW[k].info });
+  for (const w of R.wires) { const m = wire(w.pts.map(p => PG.localToWorld(p.clone())), w.color, w.r, { fixed: true, wide: true, trunk: w.trunk, corner: w.corner, info: w.info }); m.userData.wire.real = true; }
+} else {
 wire([...psuDrop(PT["V+"]), new V3(PT["V+"].x, .12, BZ), new V3(-15.95 + PDX, fy + .06, BZ)], WC.pos, BUSR, { fixed: true, wide: true, info: ["+12V supply lead", ["power supply V+ → 20 A fuse", "12 AWG"]] });
 wire([new V3(-15.25 + PDX, fy + .06, BZ), new V3(-14.5 + PDX, fy + .06, BZ)], WC.pos, BUSR, { fixed: true, wide: true, info: ["+12V supply lead", ["fuse → main switch", "12 AWG"]] });
 wire([new V3(-13.9 + PDX, fy + .06, BZ), new V3(DBx - .5, fy + .06, BZ), new V3(DBx - .4, .17, BZ + .12), new V3(DBx - .1, .17, BZ + .12)], WC.pos, BUSR, { fixed: true, wide: true, info: ["+12V supply lead", ["main switch → distribution block", "12 AWG"]] });
@@ -4241,6 +4250,7 @@ wire([...psuDrop(PT["V-"]), new V3(PT["V-"].x, .12, BZ - .3), new V3(DBx - .5, f
   j([[DBx + .1, .17, BZ + .12], [DBx + .34, .17, BZ + .12], [DBx + .41, BUSY, BZ + OFF]], WC.pos); j([[DBx + .1, .17, BZ - .12], [DBx + .34, .17, BZ - .12], [DBx + .41, BUSY, BZ - OFF]], WC.neg);
   if (TRUNKS.length > 2) { j([[DBx - .25 - OFF, .17, BZ + .12], [DBx - .25 - OFF, .17, BZ + .24], [DBx - .25 - OFF, BUSY, BZ + .36]], WC.pos); j([[DBx - .25 + OFF, .17, BZ - .12], [DBx - .25 + OFF, .34, BZ - .04], [DBx - .25 + OFF, .34, BZ + .24], [DBx - .25 + OFF, BUSY, BZ + .36]], WC.neg); if (TRUNKS[3]) { tTap(TRUNKS[3][0][0] + .15, BZ + 1.2 - OFF, [1, 0], WC.pos); tTap(TRUNKS[3][0][0] + .15, BZ + 1.2 + OFF, [1, 0], WC.neg); } }
   j([[DBx - OFF, .17, BZ + .12], [DBx - OFF, .17, BZ + .24], [DBx - OFF, BUSY, BZ + .36]], WC.pos); j([[DBx + OFF, .17, BZ - .12], [DBx + OFF, .34, BZ - .04], [DBx + OFF, .34, BZ + .24], [DBx + OFF, BUSY, BZ + .36]], WC.neg); }
+}
 tag(PWR, "east bus trunk: +12V white / GND black", SERP ? SM.x[1] - 2 : 2, .6, BZ - .5); tag(PWR, "west bus trunk", SERP ? SM.x[3] : -24, .6, BZ + 1.2);
 
 scene.updateMatrixWorld(true);
@@ -12581,7 +12591,7 @@ function rwKit(par, opt = {}) {
   const PL = (x, y, z) => new V3(x * MM, y * MM, z * MM), P = (x, y, z) => FM ? PL(x, y, z).applyMatrix4(FM) : PL(x, y, z), toMM = pts => FM ? pts.map(p => { const v = P(p[0], p[1], p[2]); return [v.x / MM, v.y / MM, v.z / MM]; }) : pts;
   const bx = (w, h, d, c, x, y, z) => at(box(w * MM, h * MM, d * MM, c), x * MM, y * MM, z * MM), cy = (r, h, c, ax, x, y, z, seg = 12) => at(cyl(r * MM, h * MM, c, ax, seg), x * MM, y * MM, z * MM);
   /* [over its insulation, what it is, the radius of its bends, the bare conductor] */
-  const AWG = { 12: [3.4, "12 AWG stranded (3.4 mm over its insulation)", 5, 2.05], 18: [2.1, "18 AWG stranded hook-up wire (2.1 mm over its insulation)", 3, 1.02], 22: [1.6, "22 AWG stranded hook-up wire (1.6 mm over its insulation)", 2.5, .64],
+  const AWG = { 12: [3.4, "12 AWG stranded (3.4 mm over its insulation)", 5, 2.05], 14: [3.3, "one of the three 14 AWG cores of the power cord (3.3 mm over its insulation)", 4, 1.63], 18: [2.1, "18 AWG stranded hook-up wire (2.1 mm over its insulation)", 3, 1.02], 22: [1.6, "22 AWG stranded hook-up wire (1.6 mm over its insulation)", 2.5, .64],
     J: [1.3, "a Dupont jumper wire (about 28 AWG, 1.3 mm over its insulation)", 2, .4], S: [1.3, "one of the three wires of a servo cable (about 26 AWG, 1.3 mm over its insulation)", 2, .45] };
   const yT = g => AWG[g][0] / 2 + .05, wires = [], feed = [];
   const LEN = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); return L; };
@@ -12980,6 +12990,50 @@ function topReal(g, H) {
     clipF([805, 95, tab[2]], [1, 0, 0], [0, 1, 0], 2.3, "the pedestal's face"); clipF([805, 30, tab[2]], [1, 0, 0], [0, 1, 0], 2.3, "the pedestal's face"); }
   for (const x of [1250, 1050, 900]) clip(x, 0, C[1] - 27.5 - 12, "x", 8.3); clip(833, 0, -80, "z", 8.3);
   return K.done("the spinning top", { at: { pwm: C } });
+}
+
+/* THE POWER CORNER (round 110), on the main map: everything at its real size, every wire lying on the table. PG: a group at the spot where the bus trunks start; all in mm from there (x east, z south).
+   The supply (ALITOVE 12 V 20 A: 200 x 98 x 42 mm) lies with its terminal strip toward the line of the fuse and the switch. The power cord (14/3) ends 57 mm in front of the strip; its three cores go
+   under the L, N and earth screws. +V: a 12 AWG lead leaves its terminal level for 24 mm (the ground lead passes under that part), runs to the inline fuse holder (a wire nut on each of the holder's
+   own leads), on to the wall switch in its box, and to the large "+12 V" wire nut. -V: a 12 AWG lead straight to the large "ground" wire nut. Each large nut joins that lead and the three bus wires of
+   its pole. The six bus wires come from three sides, + and - by turns, so two of them have to cross: the black wire of the third trunk in a bridge over the two white wires beside it, and the black wire of
+   the west trunk in a bridge over the white wire of the east trunk.
+   H: { psu: [x, z] the middle of the supply, Ep, En, Wp, Wn, Tp, Tn: [x, z] where the bus wires start (east, west, third trunk; + and -), tinfo(k): a bus wire's card } */
+function powerReal(PG, H) {
+  const K = rwKit(PG), { O, W, yT, nut, nutEnd, lead, bx, cy, info, G, clip } = K, T12 = yT(12), T14 = yT(14), [px, pz] = H.psu, ZF = pz + 100.5, TX = i => px - 38 + 9.5 * i;
+  { const ps = new THREE.Group(); ps.add(bx(98, 42, 200, MET(0xb9bfc6), 0, 21, 0), bx(90, 14, 12, 0x1d1d1d, 0, 9, 94.5), bx(94, 1, 14, MET(0xb9bfc6), 0, 30, 93.5)); for (let i = 0; i < 8; i++) ps.add(bx(64, .5, 5, 0x4a4f55, 0, 42.2, -84 + i * 20));
+    for (let i = 0; i < 9; i++) ps.add(cy(2.6, .8, MET(0xc9ced4), "y", -38 + 9.5 * i, 16.4, 94.5, 10), bx(1, 15, 13, 0x2a2a2a, -42.75 + 9.5 * i, 9.5, 94.5)); ps.add(bx(1, 15, 13, 0x2a2a2a, 42.75, 9.5, 94.5), cy(1.8, .8, 0x2ecc71, "y", 40, 30.5, 96, 8), cy(2.6, 1.5, 0xf5a623, "y", 30, 30.5, 96, 10));
+    at(ps, px * MM, 0, pz * MM); G.add(info(ps, "12 V 20 A switching power supply, 240 W (ALITOVE)", ["drawn at its real size: about 200 × 98 × 42 mm; a perforated steel case, its screw-terminal strip on one end under a clear flap", "the strip, from the left: L, N, earth (the power cord's black, white and green cores), then the −V screws and the +V screws: READ THE LABELS PRINTED ABOVE THE SCREWS on yours, the count of −V and +V screws differs between makers", "+V: the 12 AWG lead to the fuse; −V: the 12 AWG lead to the “ground” wire nut", "set its slide switch to 115 V before plugging in; the small orange trimmer sets the voltage (leave it at 12.0 V)", "MAINS VOLTAGE on L and N: close the flap, and unplug the cord before touching the strip"], "Buy · power supply", false)); }
+  const T = i => ({ p: [TX(i), 9, ZF], out: [0, 1] });
+  /* ---------- the power cord's end and its three cores ---------- */
+  { const xc = TX(1), zj = ZF + 57; G.add(info(cy(5, 8, 0x1a1a1a, "z", xc, 4.7, zj + 3, 14), "End of the power cord's jacket", ["the cord comes with its jacket already stripped back and the three cores bared (plug to bare wires)", "keep 55 to 60 mm of the three cores free between the jacket and the terminals"], "Buy · power cord", "cord end"));
+    [["line", WC.acL, "L", "black"], ["neutral", WC.acN, "N", "white"], ["ground", WC.acG, "earth (⏚)", "green"]].forEach(([nm, col, tn, cn], i) => { const l = lead(T(i), 14, 12);
+      W([[xc + (i - 1) * 2.9, 4.7, zj + 2], [TX(i), T14, ZF + 34], l[2], l[1], l[0]], 14, col, "AC " + nm + " core", "power cord → the supply's " + tn + " terminal: the cord's " + cn + " core", ["its bare end, twisted tight, goes under the screw from the front; no strand outside", "MAINS VOLTAGE"]); }); }
+  /* ---------- +12 V: supply, fuse, switch, large nut ---------- */
+  const N1 = [-514, 0], FH = [-450, 0], N2 = [-386, 0], SWC = [-240, 0], CP = [-11.5, 16.7], CN = [13.3, -16.7], B = 1.75;   /* (the + nut stands 11 mm clear of the third trunk's black wire, which passes it in its bridge) */
+  nut(N1, 0xf2c200, false, "Wire nut before the main fuse (twist-on connector)", ["two 12 AWG wires: the lead from the supply's +V screw and one lead of the fuse holder", "strip both 12 mm, hold the ends level, twist the nut on clockwise until the wires turn with it, then pull on each wire"]);
+  nut(N2, 0xf2c200, false, "Wire nut after the main fuse (twist-on connector)", ["two 12 AWG wires: the other lead of the fuse holder and the lead to the main switch"]);
+  const fh = K.fuseHolder(FH, 0, 20, "the main fuse, in the +12 V lead", ["right after the supply: everything on the table is behind this 20 A fuse", "one holder of the 2-pack; use a 20 A blade fuse in it"]);
+  { const sw = new THREE.Group(); sw.add(bx(102, 48, 58, 0x9aa0a6, 0, 24, 0), bx(114, 5, 70, 0xf1efe8, 0, 50.5, 0), bx(10, 12, 6, 0xf1efe8, 2, 58, 0), cy(2.2, .8, MET(0xc9ced4), "y", -30, 53.3, 0, 10), cy(2.2, .8, MET(0xc9ced4), "y", 30, 53.3, 0, 10)); sw.children[2].rotation.z = .35;
+    at(sw, SWC[0] * MM, 0, SWC[1] * MM); G.add(info(sw, "Main switch: a wall light switch in a surface box (yours)", ["a single-pole wall switch in a one-gang surface box with its cover plate, lying on the table; in the +12 V lead right after the fuse", "the two 12 AWG wires go in through the knock-outs in the box's two ends: strip each 19 mm, hook it clockwise round one of the switch's two brass screws and tighten (the green screw stays empty)", "NOTE: a wall switch is marked for 15 A at 120 V AC. At 12 V it switches cleanly, but the supply can give 20 A: if all six mechanisms run together and it gets warm, use a 20 A switch"], "From your own stock", "switch box")); }
+  { const l = lead(T(6), 12, 24), e = nutEnd(N1, "-x", 12); W([...l, ...O(l[2], "z", N1[1], "x", e[0], "y", e[1]).slice(1)], 12, WC.pos, "+12 V supply lead", "supply, +V screw → wire nut before the main fuse", ["it leaves the terminal level for 24 mm before it drops to the table: the ground lead passes under that part", "its bare end, twisted tight, goes under the screw"]);
+    let a = nutEnd(N1, "+x", 12); W(O(fh.a, "x", a[0], "y", a[1]), 12, WC.red, "Main fuse holder, lead in", "wire nut before the fuse → fuse holder (the holder's own lead, cut to 45 mm)"); a = nutEnd(N2, "-x", 12); W(O(fh.b, "x", a[0], "y", a[1]), 12, WC.red, "Main fuse holder, lead out", "fuse holder → wire nut after the fuse (the holder's own lead, cut to 45 mm)");
+    a = nutEnd(N2, "+x", 12); W(O(a, "y", T12, "x", SWC[0] - 60, "y", 12, "x", SWC[0] - 47), 12, WC.pos, "+12 V supply lead, fuse to switch", "wire nut after the main fuse → main switch (in through the end of its box)");
+    const e2 = nutEnd(CP, [-1.7, -1.7], 12); W(O([SWC[0] + 47, 12, 0], "x", SWC[0] + 60, "y", T12, "x", -28, "z", e2[2], "x", e2[0], "y", e2[1]), 12, WC.pos, "+12 V supply lead, switch to the bus", "main switch → the large “+12 V” wire nut where the three trunks start"); }
+  /* ---------- ground: supply to its large nut ---------- */
+  { const l = lead(T(5), 12, 10), e = nutEnd(CN, [-1.7, -1.7], 12); W([...l, ...O(l[2], "x", px + 85, "z", -45, "x", e[0], "z", e[2], "y", e[1]).slice(1)], 12, WC.neg, "GND supply lead", "supply, −V screw → the large “ground” wire nut where the three trunks start", ["it passes under the level part of the +12 V lead right at the supply, then runs beside the fuse and the switch", "its bare end, twisted tight, goes under the screw"]); }
+  /* ---------- the two large nuts and the six bus wires ---------- */
+  nut(CP, 0xd32f2f, true, "Large wire nut “+12 V” (twist-on connector)", ["four 12 AWG wires: the lead from the main switch and the white wire of each of the three bus trunks", "strip each 12 mm, hold the four ends level and twist the nut on clockwise until the wires turn with it, then pull on each wire", "a large nut (grey or blue) whose box lists four 12 AWG"]);
+  nut(CN, 0x1565c0, true, "Large wire nut “ground” (twist-on connector)", ["four 12 AWG wires: the lead from the supply's −V screw and the black wire of each of the three bus trunks", "a large nut whose box lists four 12 AWG"]);
+  const tw = (k, pts, more) => { const i = H.tinfo(k), w = W(pts, 12, k % 2 ? WC.neg : WC.pos, i[0], "from the large “" + (k % 2 ? "ground" : "+12 V") + "” wire nut: the start of this bus wire", more); w.trunk = true; return w; };
+  { let e = nutEnd(CP, [1.7, -1.7], 12); tw(0, O([H.Ep[0], B, H.Ep[1]], "z", e[2], "x", e[0], "y", e[1]));
+    e = nutEnd(CP, [1.7, 1.7], 12); tw(2, O([H.Wp[0], B, H.Wp[1]], "z", e[2] + 8, "x", e[0], "z", e[2], "y", e[1]));
+    e = nutEnd(CP, [-1.7, 1.7], 12); tw(4, O([H.Tp[0], B, H.Tp[1]], "z", e[2] + 6, "x", -28, "z", e[2], "x", e[0], "y", e[1]));
+    e = nutEnd(CN, [1.7, -1.7], 12); tw(1, O([H.En[0], B, H.En[1]], "x", e[0] + 10, "z", e[2], "x", e[0], "y", e[1]));
+    e = nutEnd(CN, [1.7, 1.7], 12); tw(3, O([H.Wn[0], B, H.Wn[1]], "z", 21.5, "y", 7.5, "z", 8.5, "y", B, "z", e[2], "x", e[0], "y", e[1]), ["it crosses the east trunk's white wire in a bridge 7 mm high"]);
+    e = nutEnd(CN, [-1.7, 1.7], 12); tw(5, O([H.Tn[0], B, H.Tn[1]], "z", 26, "y", 7.5, "z", 8.5, "y", B, "z", e[2], "x", e[0], "y", e[1]), ["it crosses the two white wires beside it in a bridge 7 mm high"]); }
+  clip(-650, 0, 0, "x", 4); clip(-140, 0, 0, "x", 4); clip(-600, 0, -45, "x", 4); clip(-300, 0, -45, "x", 4); clip(-100, 0, -45, "x", 4);
+  return K.done("the power supply");
 }
 
 function ferrisReal(g, par, H) {
