@@ -2130,7 +2130,10 @@ function irUnderRoad(g, x, z, h = 0) {
      printed holder, its two LEDs up in a 15 x 8 mm opening. The three OUT pins are joined (the outputs are open-collector): one input reads all three */
   const u = v => v * MM, al = new V3(Math.cos(h), 0, -Math.sin(h)), ac = new V3(Math.sin(h), 0, Math.cos(h)), beams = new THREE.Group(); let mid = null; const all = []; beams.visible = false; beams.userData.noPart = true; g.add(beams);
   const put = (o, e, a, y) => { const w = new THREE.Group(); w.add(o); w.position.set(x + ac.x * u(e) + al.x * u(a), y, z + ac.z * u(e) + al.z * u(a)); w.rotation.y = h + Math.PI / 2; g.add(w); return o; };   /* (turned so that a part's own x lies across the road and its own z points back along it) */
-  for (const e of [-75, 0, 75]) {
+  /* (round 111) THE MAIN MAP: one sensor in the middle of the road and one in the middle of each half, 132.5 mm out. The car's chassis is seen over its middle 100 mm and its tyres are 65 to 85 mm
+     from its middle: so wherever a car drives between the kerbs, its chassis or one of its tyres passes over a sensor. The other maps keep 75 mm */
+  if (D2 && !CAT.IR.r111) { CAT.IR.r111 = 1; CAT.IR[2][3] = "three stand in a row across the road, 132.5 mm apart: one in the middle of the road and one in the middle of each half, so that the chassis or a tyre of any car passes over one. Their OUT pins are joined: whichever one the car passes over pulls the line low"; CAT.IR[2].push("TURN THE TRIMMER UP until the module's signal LED just stays off with nothing above it: it has to see a black tyre rolling over it, not only the chassis. Test it with a real car driven along each kerb and between two sensors"); }
+  for (const e of (D2 ? [-132.5, 0, 132.5] : [-75, 0, 75])) {
     put(lab(box(u(15), u(.6), u(8), 0x0a0a0a), "IRHOLE"), e, 0, DECK + u(.4));
     const ir = put(irSensorModel(), e, 0, DECK - u(2)); all.push(ir); if (!e) mid = ir;
     const hd = new THREE.Group(); hd.add(at(box(u(30), u(3), u(17), 0x3d7fd6), 0, -RT_ - u(1.5), -u(12.3)), at(box(u(16), u(34), u(3), 0x3d7fd6), 0, -RT_ - u(17), -u(5.3))); { const b = mesh(new THREE.CylinderGeometry(u(3.5), u(3.5), u(3), 14), M(0x3d7fd6)); b.rotation.x = Math.PI / 2; at(b, 0, -u(15.5), -u(2.3)); hd.add(b); } put(lab(hd, "IR_HOLD"), e, 0, DECK);
@@ -12818,15 +12821,17 @@ function axesReal(par, H) {
 }
 
 /* THREE IR SENSOR MODULES IN A ROW UNDER THE ROAD, pins down (Lower Wacker, the pop-up wall). K: a kit whose x runs along the road there and whose z runs across it; S: the tips of the nine pins,
-   [{ out, gnd, vcc }] x 3. A jumper socket pushed up onto each pin; each jumper wire hangs free from its pin: down, across to under its own line on the deck (OUT 10.6 mm and GND 18.6 mm ahead of the
-   pins, VCC 26 mm behind them, clear of the holders), up to the deck, and along the line to the middle sensor. There the three wires of a line meet in one soldered joint with the 22 AWG wire that goes on
-   to the Nano. So no wire crosses another. Returns for each line [the line's x, the z of the joint's middle]: the 22 AWG wire starts in the joint at [x + .8, 444 - .9, z - 4] and runs on toward -z */
-function rwSensorTrio(K, S) { const PX = S[1].gnd[0], PY = S[1].gnd[1], YJ = 444 - .75, yj = 444 - 2.7, YL = PY - 13, LINE = { out: PX + 10.6, gnd: PX + 18.6, vcc: PX - 26 }, COL = { out: WC.yellow, gnd: WC.neg, vcc: WC.red }, NM = { out: "OUT", gnd: "GND", vcc: "VCC" }, out = {};
-  for (const sgn of ["out", "gnd", "vcc"]) { const U = LINE[sgn], vc = S[1][sgn][2]; out[sgn] = [U, vc];
-    S.forEach((m, j) => { const p = m[sgn], t = K.sockDown(p, "on the " + NM[sgn] + " pin of sensor " + (j + 1) + " (the pins point down)"), a = K.O(t, "y", YL, "x", U - .8, "y", j === 1 ? yj : YJ), pts = j === 1 ? a : a.concat([[U - .8, YJ, vc + (j ? 4 : -4)]]);
-      K.W(pts, "J", COL[sgn], "Sensor " + (j + 1) + " " + NM[sgn] + ", jumper wire", "sensor " + (j + 1) + ", pin " + NM[sgn] + " → the joint of the three " + NM[sgn] + " wires under the deck: " + K.jend(K.LEN(pts) + 6) + ", its socket on the sensor's pin", ["it hangs free from the pin: down, across to under its line, up to the deck" + (j === 1 ? "" : " and along it")]); });
-    K.shrink([U, yj, vc], "z", 16, 2.6, "Soldered joint under heat-shrink tube (four wires)", "the " + NM[sgn] + " jumper wires of the three sensors and the 22 AWG wire to the Nano: strip each 8 mm, twist the four bare ends together, solder, shrink the tube over the joint", "it hangs under the deck beside the middle sensor");
-    for (const z of [-40, 40]) K.clip(U - .8, 444, vc + z, "z", 2, "the underside of the deck", 2.2, -1); }
+   [{ out, gnd, vcc }] x 3, the first sensor at the lowest z. (Round 111: the sensors stand 132.5 mm apart on the main map, one in the middle of the road and one in the middle of each half, so a jumper wire
+   no longer reaches from an outer sensor to a joint at the middle one.) A jumper socket pushed up onto each pin; each jumper wire hangs free from its pin: down, across to under its own line on the deck
+   (OUT 10.6 mm and GND 18.6 mm ahead of the pins, VCC 26 mm behind them, clear of the holders) and up into a soldered joint on that line, right at its own sensor. Along each line a 22 AWG wire runs
+   from joint to joint, from the last sensor to the first, and on from there to the Nano. So no wire crosses another.
+   Returns for each line [the line's x, the z of the first sensor's joint]: the 22 AWG wire to the Nano starts in that joint at [x + .8, 444 - .9, z - 4] and runs on toward -z */
+function rwSensorTrio(K, S) { const PX = S[1].gnd[0], PY = S[1].gnd[1], Y22 = 444 - .9, YL = PY - 13, LINE = { out: PX + 10.6, gnd: PX + 18.6, vcc: PX - 26 }, COL = { out: WC.yellow, gnd: WC.neg, vcc: WC.red }, NM = { out: "OUT", gnd: "GND", vcc: "VCC" }, out = {};
+  for (const sgn of ["out", "gnd", "vcc"]) { const U = LINE[sgn]; out[sgn] = [U, S[0][sgn][2]];
+    S.forEach((m, j) => { const p = m[sgn], last = j === S.length - 1, yj = 444 - (last ? 2 : 2.5), t = K.sockDown(p, "on the " + NM[sgn] + " pin of sensor " + (j + 1) + " (the pins point down)"), pts = K.O(t, "y", YL, "x", U - .8, "y", yj);
+      K.W(pts, "J", COL[sgn], "Sensor " + (j + 1) + " " + NM[sgn] + ", jumper wire", "sensor " + (j + 1) + ", pin " + NM[sgn] + " → the soldered joint on the " + NM[sgn] + " line under the deck: " + K.jend(K.LEN(pts) + 6) + ", its socket on the sensor's pin", ["it hangs free from the pin: down, across to under its line, up to the deck"]);
+      K.splice([U, yj, p[2]], "z", last ? 2 : 3, last ? "the " + NM[sgn] + " jumper wire of sensor " + (j + 1) + " and the 22 AWG wire that runs along the line to the next sensor" : "the " + NM[sgn] + " jumper wire of sensor " + (j + 1) + ", the 22 AWG wire from sensor " + (j + 2) + (j ? " and the one on to sensor " + j : " and the 22 AWG wire to the Nano"), "it hangs under the deck beside the sensor");
+      if (j) { const z0 = S[j - 1][sgn][2]; K.W([[U + .8, Y22, p[2] - 4], [U + .8, Y22, z0 + 4]], 22, COL[sgn], "Sensors' " + NM[sgn] + " line, sensor " + (j + 1) + " to sensor " + j, "the joint at sensor " + (j + 1) + " → the joint at sensor " + j + ": along the underside of the deck", ["the three sensors' " + NM[sgn] + " pins are joined by this line"]); K.clip(U + .8, 444, (p[2] + z0) / 2, "z", 2.4, "the underside of the deck", 2.4, -1); } }); }
   return out; }
 
 /* LOWER WACKER (round 110), on the main map. Everything by the gates is laid square to the road, which crosses the table at 49 degrees: the kit works in a frame that stands on gate 3's bracket
@@ -12904,7 +12909,7 @@ function wackerReal(fw, fs, H) {
   clip((UC(1, "S") - 72) / 2, 444, VP[1] + 1.56, "x", 23, "the underside of the deck", 2.6, -1); clip(X(-101), 0, VP[1] + 3.1, "x", 23);
   /* ---------- 5. the three sensors (their own frame: x along the road there, z across it) ---------- */
   { const S = H.sens, COL = { out: WC.yellow, gnd: WC.neg, vcc: WC.red }, NM = { out: "OUT", gnd: "GND", vcc: "VCC" };
-    const LV = { gnd: -112, out: -116, vcc: -120 }, FV = { vcc: sv - 4, out: sv, gnd: sv + 4 }, TU = { gnd: su - 85, out: su - 81, vcc: su - 77 }, KK = { vcc: 0, out: 1, gnd: 2 };
+    const v0 = H.toGate([S[0].gnd[0], 0, S[0].gnd[2]])[2], LV = { gnd: v0 - 22, out: v0 - 26, vcc: v0 - 30 }   /* (past the first sensor's holder) */, FV = { vcc: sv - 4, out: sv, gnd: sv + 4 }, TU = { gnd: su - 85, out: su - 81, vcc: su - 77 }, KK = { vcc: 0, out: 1, gnd: 2 };
     const TR = rwSensorTrio(K2, S);
     for (const sgn of ["out", "gnd", "vcc"]) { const U = TR[sgn][0], vc = TR[sgn][1];
       /* the 22 AWG wire: out of the joint, along its line past the first sensor, then (in the gates' frame) under the deck to the support, down its far face, round its foot to its lane at the Nano */
@@ -12965,7 +12970,7 @@ function wallReal(g, H) {
   /* ---------- 4. the three sensors ---------- */
   { const UC = su + 25 + .8 + .55, UF = su + 19 + .8 + .65, UB = su + 55 + .8 + .55, YD = 444 - .9, off = 1.2, yb = 9.2, y1 = 40 + (off - 1.45 * .812) / .584, d2 = 19 + (off + (40 - yb) * .584) / .812;   /* (down the support: see wackerReal) */
     const down = z => [[UC, YD, z], [UC, 438.6, z], [UF, 423.3, z], [UF, y1, z], [su + d2, yb, z], [UB, yb, z], [UB, T22, z]];
-    const COL = { out: WC.yellow, gnd: WC.neg, vcc: WC.red }, NM = { out: "OUT", gnd: "GND", vcc: "VCC" }, LV = { vcc: -112, out: -116, gnd: -120 }, TU = { vcc: su + 38.8, out: su + 34.8, gnd: su + 30.8 }, FV = { gnd: sz - 4, out: sz, vcc: sz + 4 }, CX = { vcc: 462, out: 466, gnd: 470 }, LZ = { gnd: 294, out: 299, vcc: 304 };
+    const COL = { out: WC.yellow, gnd: WC.neg, vcc: WC.red }, NM = { out: "OUT", gnd: "GND", vcc: "VCC" }, zb = H.sens[0].gnd[2], LV = { vcc: zb - 22, out: zb - 26, gnd: zb - 30 }   /* (past the first sensor's holder) */, TU = { vcc: su + 38.8, out: su + 34.8, gnd: su + 30.8 }, FV = { gnd: sz - 4, out: sz, vcc: sz + 4 }, CX = { vcc: 462, out: 466, gnd: 470 }, LZ = { gnd: 294, out: 299, vcc: 304 };
     const TR = rwSensorTrio(K, H.sens);
     for (const sgn of ["out", "gnd", "vcc"]) { const U = TR[sgn][0], vc = TR[sgn][1], fv = FV[sgn], lz = LZ[sgn], pu = sgn === "out" ? pin.D2 : sgn === "gnd" ? pin.GND : pin["5V"], xr = sgn === "vcc" ? pu[0] - 3.84 : pu[0], ue = xr - 16;
       const home = O([U + .8, YD, vc - 4], "z", LV[sgn], "x", TU[sgn], "z", fv, "x", UC).concat(down(fv).slice(1), O([UB, T22, fv], "x", CX[sgn], "z", lz, "x", ue).slice(1));
