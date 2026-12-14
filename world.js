@@ -2124,16 +2124,19 @@ function stub(s, x0, x1, opt = {}) { return makeRoad({ pts: [[x0, 0], [x1, 0]], 
 function conn(s, a, b, color, r = .035, lane = 0, opt = {}) { s.conns.push({ a, b, color, r, lane, opt }); }
 function postAt(g, x, z, h, w = 38 * MM) {   /* (a 2x2 post: 38 mm square) */ const m = at(box(w, h, w, COL.plyD), x, h / 2, z); m.keep = [w / 2 + .03, w / 2 + .03]; g.add(m); }
 function keepZone(g, x, z, hx, hz) { const o = new THREE.Object3D(); at(o, x, 0, z); o.keep = [hx, hz]; g.add(o); }
-function irUnderRoad(g, x, z, h = 0) {
+function irUnderRoad(g, x, z, h = 0, sp = D2 ? 132.5 : 75) {   /* (sp: how far the two outer sensors stand from the middle one) */
   /* a row of three IR obstacle sensor modules across the road at (x, z); h = the way the road runs there. A car is 168 mm wide and the road 390, so one sensor in the middle
      would miss a car that keeps to one side: three, 75 mm apart, always have one under the car's chassis (about 100 mm between its wheels). Each stands on end under the deck in a
      printed holder, its two LEDs up in a 15 x 8 mm opening. The three OUT pins are joined (the outputs are open-collector): one input reads all three */
   const u = v => v * MM, al = new V3(Math.cos(h), 0, -Math.sin(h)), ac = new V3(Math.sin(h), 0, Math.cos(h)), beams = new THREE.Group(); let mid = null; const all = []; beams.visible = false; beams.userData.noPart = true; g.add(beams);
   const put = (o, e, a, y) => { const w = new THREE.Group(); w.add(o); w.position.set(x + ac.x * u(e) + al.x * u(a), y, z + ac.z * u(e) + al.z * u(a)); w.rotation.y = h + Math.PI / 2; g.add(w); return o; };   /* (turned so that a part's own x lies across the road and its own z points back along it) */
-  /* (round 111) THE MAIN MAP: one sensor in the middle of the road and one in the middle of each half, 132.5 mm out. The car's chassis is seen over its middle 100 mm and its tyres are 65 to 85 mm
+  /* (round 111) THE MAIN MAP: one sensor in the middle of the road and one in the middle of each half. The car's chassis is seen over its middle 100 mm and its tyres are 65 to 85 mm
      from its middle: so wherever a car drives between the kerbs, its chassis or one of its tyres passes over a sensor. The other maps keep 75 mm */
-  if (D2 && !CAT.IR.r111) { CAT.IR.r111 = 1; CAT.IR[2][3] = "three stand in a row across the road, 132.5 mm apart: one in the middle of the road and one in the middle of each half, so that the chassis or a tyre of any car passes over one. Their OUT pins are joined: whichever one the car passes over pulls the line low"; CAT.IR[2].push("TURN THE TRIMMER UP until the module's signal LED just stays off with nothing above it: it has to see a black tyre rolling over it, not only the chassis. Test it with a real car driven along each kerb and between two sensors"); }
-  for (const e of (D2 ? [-132.5, 0, 132.5] : [-75, 0, 75])) {
+  if (D2 && !CAT.IR.r111) { CAT.IR.r111 = 1; CAT.IR[2][3] = "three stand in a row across the road: one in the middle and one in the middle of each half (132.5 mm out at the pop-up wall, 135 mm out at Lower Wacker), so that the chassis or a tyre of any car passes over one. Their OUT pins are joined: whichever one the car passes over pulls the line low";
+    CAT.IR[2].push("TURN THE TRIMMER UP until the module's signal LED just stays off with nothing above it: it has to see a black tyre rolling over it, not only the chassis. Test it with a real car driven along each kerb and between two sensors");
+    CAT.IRHOLE[2][1] = "it is in the files of the track pieces, with the two 2.5 mm pilot holes for its holder beside it: nothing to drill";
+    CAT.IRHOLE[2].push("at Lower Wacker each of the three openings lies on a joint between two track pieces (the middle of the road and the middle of each half are where the four strips of track meet): half of it is a notch in the edge of each piece, and of the holder's two screws one goes into each piece", "at the pop-up wall each opening lies wholly inside one track piece (pieces 06-019, 06-032 and 06-033 of section 6)"); }
+  for (const e of [-sp, 0, sp]) {
     put(lab(box(u(15), u(.6), u(8), 0x0a0a0a), "IRHOLE"), e, 0, DECK + u(.4));
     const ir = put(irSensorModel(), e, 0, DECK - u(2)); all.push(ir); if (!e) mid = ir;
     const hd = new THREE.Group(); hd.add(at(box(u(30), u(3), u(17), 0x3d7fd6), 0, -RT_ - u(1.5), -u(12.3)), at(box(u(16), u(34), u(3), 0x3d7fd6), 0, -RT_ - u(17), -u(5.3))); { const b = mesh(new THREE.CylinderGeometry(u(3.5), u(3.5), u(3), 14), M(0x3d7fd6)); b.rotation.x = Math.PI / 2; at(b, 0, -u(15.5), -u(2.3)); hd.add(b); } put(lab(hd, "IR_HOLD"), e, 0, DECK);
@@ -2393,7 +2396,7 @@ function buildRoundabout(C) {
 // ---------------------------------------------------------------------
 function buildWall(pose) {
   const s = makeStation("wall", "Sensor Pop-Up Wall", pose), g = s.g;
-  const L = 10, WX = 6, u = v => v * MM, TW = u(6.35), GAP = .01, RISE = 1.5, WH = 1.75, SX = 3.0;   /* (the plate is 6.35 mm (1/4 in) board, drawn at that thickness) */
+  const L = 10, WX = 6, u = v => v * MM, TW = u(6.35), GAP = .01, RISE = 1.5, WH = 1.75, SX = D2 ? 3.25 : 3.0;   /* (round 111, main map: the sensors stand 487.5 mm from the start of this road, 39.8 mm inside a row of track pieces; at 450 mm they lay on the joint between two rows) */   /* (the plate is 6.35 mm (1/4 in) board, drawn at that thickness) */
   s.lateRes = stub(s, 0, WX - TW / 2 - GAP); stub(s, WX + TW / 2 + GAP, L);
   const wall = new THREE.Group(); wall.userData.mover = true; g.add(wall);
   // the wall carries a picture on both faces. Only the top RISE of the plate ever shows above the road, so the picture is fitted to that part.
@@ -2985,7 +2988,7 @@ function buildLowerWacker(a, b, mids) {
     conn(s, [nano, nano.terms[pinName]], [sv, sv.terms.sig], WC.orange, .018, .05 * i + .5);
     if (i === 1) tag(g, "servo boom gate (one per lane)", q.x, DECK + 2.3, q.z);
   });
-  const qs = cen.poseAt(.12 * dIn, 0), ir = irUnderRoad(g, qs.x, qs.z, qs.h); tag(g, "car sensor (IR)", qs.x, DECK - .7, qs.z);
+  const qs = cen.poseAt(.12 * dIn, 0), ir = irUnderRoad(g, qs.x, qs.z, qs.h, D2 ? 135 : 75); tag(g, "car sensor (IR)", qs.x, DECK - .7, qs.z);
   conn(s, [nano, nano.terms.v5], [ir, ir.terms.vcc], WC.red, .02, -.1); conn(s, [nano, nano.terms.gnd2], [ir, ir.terms.gnd], WC.neg, .02, -.16); conn(s, [nano, nano.terms.d2], [ir, ir.terms.out], WC.yellow, .02, -.22);
   s.feed = [buck, buck.terms.inP, buck.terms.inN]; s.feed2 = [nano, nano.terms.vin, nano.terms.gnd];
   /* (round 110, the wiring audit) THE MAIN MAP: the four schematic boards that stood out on the table and their routed wires are gone. The Nano, the buck converter and the two wire nuts are drawn as the real
