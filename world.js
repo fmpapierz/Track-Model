@@ -5755,10 +5755,14 @@ window.__ready = true;
    HWV: on every device the screws, nuts and washers are drawn on Ultra, and they are the first thing left out of the overview on any lower quality, whether it was chosen by hand or by Auto.
    In the mechanism and tile views, where parts are looked at closely, they are always drawn. A screw that a plain deck covers (stations.js PLAINTOP: plainOff) stays away while the deck is plain.
    HWV.add: screws made later (the outlines' own screws in the A-frames' joints) */
-const HWV = window.__HWV = { off: false, list: [] }; if (!window.GAME) { scene.traverse(o => { if (o.userData && o.userData.hw && (o.visible || o.userData.plainOff)) HWV.list.push(o); });
+const HWV = window.__HWV = { off: false, list: [] }; if (!window.GAME) {
+  /* (round 117) a fastener: its own card (or the nearest above it) names a screw, a bolt, a nut or a washer - not a threaded rod, a rod-end bearing or a pin. Only these follow
+     the quality; a motor, a bearing, a shaft collar, a coupling or a shaft support is drawn on every quality */
+  HWV.fast = o => { for (let q = o; q; q = q.parent) if (q.userData && q.userData.info && q.userData.info.title) { const t = q.userData.info.title + ""; return /\b(screws?|bolts?|nuts?|washers?)\b/i.test(t) && !/threaded rod|rod-end|bearing|\bpin\b/i.test(t); } return false; };
+  scene.traverse(o => { if (o.userData && o.userData.hw && (o.visible || o.userData.plainOff) && HWV.fast(o)) HWV.list.push(o); });
   const set = v => { if (v === HWV.off) return; HWV.off = v; for (const o of HWV.list) { o.visible = !v && !o.userData.plainOff; o.matrixWorldAutoUpdate = !v; } };
-  HWV.add = G => { G.traverse(o => { if (o.userData && o.userData.hw) { HWV.list.push(o); o.visible = !HWV.off && !o.userData.plainOff; } }); };
-  HWV.want = () => (typeof MECH !== "undefined" && MECH.on) || (typeof TILES !== "undefined" && TILES.on) || (typeof PERF === "undefined" || PERF.level >= 3);
+  HWV.add = G => { G.traverse(o => { if (o.userData && o.userData.hw && HWV.fast(o)) { HWV.list.push(o); o.visible = !HWV.off && !o.userData.plainOff; } }); };
+  HWV.want = () => (typeof MECH !== "undefined" && MECH.on) || (typeof TILES !== "undefined" && TILES.on) || (typeof PERF === "undefined" || PERF.level >= 2);   /* (round 117: High and Ultra) */
   const p0 = FRAME.post; FRAME.post = () => { if (p0) p0(); set(!HWV.want()); }; }   /* (decided on every frame, from the first one on: mech.js, tiles.js and perf.js come later in the page) */
 if (LITE) { const seen = new Map(), TK = ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "alphaMap", "bumpMap", "specularMap", "lightMap"];
   /* (round 82) in slices: the look through the whole scene (some 24,000 things) and the making smaller of a big picture were each tens of milliseconds at a time on a
