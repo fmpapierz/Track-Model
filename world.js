@@ -12937,7 +12937,7 @@ if (window.__dbg) window.__dbg.SOLID = SOLID;
 // hide everything, all maps, pause, driving and following the car), the map (it has its own memory and reloads the page), the picture quality and the scale items (both have their own memory).
 // "Reset my options" (advanced menu) forgets them and opens the page as a first-time visitor sees it.
 const PREFS = (() => { const S = { on: false }; if (window.GAME) return S;
-  const KEY = "rt_prefs", SKIP = new Set(["convBtn", "finelBtn", "resetBtn", "flipBtn", "speedDef", "tourBtn", "carAdd", "carDel", "musicBtn", "planeView", "hideAll", "allMapsBtn", "scaleBtn", "gfxBtn", "play", "drive", "follow", "prefReset", "advBtn"]);
+  const KEY = "rt_prefs", SKIP = new Set(["convBtn", "finelBtn", "wideBtn", "resetBtn", "flipBtn", "speedDef", "tourBtn", "carAdd", "carDel", "musicBtn", "planeView", "hideAll", "allMapsBtn", "scaleBtn", "gfxBtn", "play", "drive", "follow", "prefReset", "advBtn"]);
   const $ = id => document.getElementById(id), ctrl = () => $("ctrl");
   const keyOf = b => b.id ? (SKIP.has(b.id) ? null : "#" + b.id) : b.dataset && b.dataset.ui ? "ui:" + b.dataset.ui : null;
   /* what a switch shows: on or off; for the switches with more than two settings, also the setting (its words, or the Dimensions mode). A label that only says it is busy ("Loading…") is not a setting */
@@ -12953,7 +12953,8 @@ const PREFS = (() => { const S = { on: false }; if (window.GAME) return S;
   /* put them back: each switch is clicked until it shows what was saved (a switch with more than two settings is clicked round to it), at most four times */
   const restore = () => { const o = load(); if (!o) return 0; busy = true; let n = 0;
     try { if (o.adv !== undefined && EXTRAS.setAdv && o.adv !== !document.body.classList.contains("simple")) { EXTRAS.setAdv(o.adv); n++; }
-      for (const k in o.b) { const b = find(k); if (!b || b.disabled) continue; for (let i = 0; i < 4 && stateOf(b) !== o.b[k]; i++) { b.click(); n += i === 0 ? 1 : 0; } }
+      for (const k in o.b) { if (window.__RELOADING) break; if (k[0] === "#" && SKIP.has(k.slice(1))) continue;   /* (round 121) a switch that keeps its own memory and loads the page again is never clicked here, whatever an older visit wrote down; and nothing more is clicked once a reload has begun */
+        const b = find(k); if (!b || b.disabled) continue; for (let i = 0; i < 4 && stateOf(b) !== o.b[k] && !window.__RELOADING; i++) { b.click(); n += i === 0 ? 1 : 0; } }
       for (const id in o.r) { const r = $(id); if (r && r.value !== o.r[id]) { r.value = o.r[id]; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); n++; } }
       if (o.menu !== undefined && o.menu !== !document.body.classList.contains("nomenu") && !document.body.classList.contains("clean")) { const u = $("unhide"); if (u) { u.click(); n++; } } }
     catch (e) { console.warn("options", e); } busy = false; return n; };
