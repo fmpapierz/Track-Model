@@ -22,8 +22,14 @@
 </script>
 </head>
 <body>
+<script>
+/* (26 Dec 2026) the page's own program did not arrive (a phone cuts downloads off when the page is put away): the page loads itself again as soon as it is looked at, four times at the most */
+window.__bootErr = function () { var k = 0; try { k = +sessionStorage.getItem("rt_boot") || 0; } catch (e) { return; } if (k >= 4 || window.__bootAgain) return; window.__bootAgain = true;
+  var go = function () { if (document.hidden) return; document.removeEventListener("visibilitychange", go); try { sessionStorage.setItem("rt_boot", String(k + 1)); } catch (e) { return; } setTimeout(function () { location.reload(); }, 800); };
+  document.addEventListener("visibilitychange", go); go(); };
+</script>
 <script src="mode.js"></script>
-<script type="module" src="world.js"></script>
+<script type="module" src="world.js" onerror="__bootErr()"></script>
 <script src="site.js" defer></script>
 </body>
 </html>
